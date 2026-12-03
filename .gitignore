@@ -1,0 +1,10 @@
+# Playwright auth state (contains session cookies — never commit)
+.auth/
+**/playwright/.auth/
+.playwright-mcp/
+.env
+.env.*
+!.env.example
+node_modules/
+test-results/
+playwright-report/

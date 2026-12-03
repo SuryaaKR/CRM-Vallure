@@ -1,0 +1,12 @@
+{
+  "name": "crm-vallure-agent-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "zite:login": "node tests/playwright/zite-login.mjs",
+    "zite:probe-preview": "node tests/playwright/probe-draft-access.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
