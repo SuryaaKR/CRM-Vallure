@@ -107,17 +107,20 @@ async function auditDashboardTiles(page) {
     'dashboard-leads-kpi',
   ];
   for (const id of testIds) {
-    const el = page.locator(`[data-testid="${id}"]`).first();
+    const el = page.locator(`[data-testid="${id}"]`).locator('visible=true').first();
     if (await el.count()) candidates.push({ id, locator: el });
   }
 
-  // Desktop KPI strip: all metric buttons with border-top style / short labels
-  if (candidates.length === 0) {
-    const desktopBtns = page.locator('button').filter({ hasText: /pipeline|weighted|open opps|won|accounts|leads|overdue/i });
+  // Desktop KPI strip (visible only): metric buttons with short commercial labels
+  if (candidates.length <= 1) {
+    const desktopBtns = page.locator('button').locator('visible=true').filter({
+      hasText: /pipeline|weighted|open opps|won|accounts|leads|overdue/i,
+    });
     const n = Math.min(await desktopBtns.count(), 12);
     for (let i = 0; i < n; i++) {
       const btn = desktopBtns.nth(i);
       const label = scrub((await btn.innerText()).split('\n')[0] || `btn-${i}`);
+      if (candidates.some((c) => c.id === label.slice(0, 40))) continue;
       candidates.push({ id: label.slice(0, 40), locator: btn });
     }
   }
