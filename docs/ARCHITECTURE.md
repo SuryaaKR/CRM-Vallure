@@ -1,13 +1,18 @@
 # Architecture — Vallure CRM (`9hmamrpcma`)
 
+**Folder note:** `apps/vallure-crm-v0-3-copy` is the live production app **Vallure CRM v0.4.1** (`9hmamrpcma`) in workspace **CRM Pilot** (`ae4eaae599e2c4f2`). Do **not** rename or move it (Zite + `SuryaaKR/crm-pilot` two-way sync key off that path). `apps/vallure-crm-v0-3` / `txwvpsed2h` is old **v0.3** — do not build on it. App-code mirror: `SuryaaKR/crm-pilot`. Agent PRs/docs: `SuryaaKR/CRM-Vallure`.
+
 ## External IDs
 
 | Resource | ID |
 | --- | --- |
-| Zite app (CRM) | `9hmamrpcma` |
-| CRM workspace / database base | `ae4eaae599e2c4f2` |
-| App source folder | `apps/vallure-crm-v0-3-copy` |
+| Zite app (CRM) | `9hmamrpcma` (“Vallure CRM v0.4.1”) |
+| CRM workspace / database base | CRM Pilot · `ae4eaae599e2c4f2` |
+| App source folder | `apps/vallure-crm-v0-3-copy` (**do not rename**) |
+| Old CRM app (do not build on) | `apps/vallure-crm-v0-3` → `txwvpsed2h` (“Vallure CRM v0.3”) |
 | Live URL | `https://9hmamrpcma.zite.so` |
+| GitHub app-code mirror | `SuryaaKR/crm-pilot` (two-way with Zite workspace) |
+| GitHub agent tools / docs | `SuryaaKR/CRM-Vallure` |
 | Projects API base | `c5b32f890dfebc3f` |
 | Projects table | `tnSj1Chj9vf` |
 | Projects app URL (records) | `https://edwauzm53d.zite.so` (used in Project URL links) |

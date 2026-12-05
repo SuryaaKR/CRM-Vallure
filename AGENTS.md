@@ -2,15 +2,22 @@
 
 **Read this first.** Applies to every agent or developer touching Vallure CRM.
 
+> **Folder name is misleading — do not rename it.**  
+> `apps/vallure-crm-v0-3-copy` is the **live production** app **Vallure CRM v0.4.1** (app id **`9hmamrpcma`**) in workspace **CRM Pilot** (`ae4eaae599e2c4f2`). Zite and the `SuryaaKR/crm-pilot` two-way GitHub sync locate the app by that folder path. **Never rename or move this folder.**  
+> `apps/vallure-crm-v0-3` → app id **`txwvpsed2h`** is the old **Vallure CRM v0.3** — do **not** build on it.  
+> Confirm the app id from `zite.config.json`, never from the directory name alone.
+
 | | |
 | --- | --- |
-| **Live app** | `9hmamrpcma` → `https://9hmamrpcma.zite.so` |
-| **Workspace / base** | `ae4eaae599e2c4f2` |
-| **App folder (source of truth)** | `apps/vallure-crm-v0-3-copy` in the Zite workspace |
+| **Live app** | `9hmamrpcma` (“Vallure CRM v0.4.1”) → `https://9hmamrpcma.zite.so` |
+| **Workspace / base** | CRM Pilot · `ae4eaae599e2c4f2` |
+| **App folder (source of truth)** | `apps/vallure-crm-v0-3-copy` — **do not rename** |
+| **Old app (out of scope)** | `apps/vallure-crm-v0-3` → `txwvpsed2h` (“Vallure CRM v0.3”) |
 | **Projects base** | `c5b32f890dfebc3f` (Projects API; key is a workspace secret) |
-| **This GitHub repo** | `SuryaaKR/CRM-Vallure` — Playwright safety net + agent docs (not the Zite app runtime) |
+| **GitHub — app code mirror** | `SuryaaKR/crm-pilot` — two-way synced with the Zite CRM Pilot workspace |
+| **GitHub — this agent / PRs / docs** | `SuryaaKR/CRM-Vallure` — Playwright safety net + agent docs (not the Zite runtime) |
 
-Confirm the app id from `zite.config.json`, never from the folder name alone. Other CRM folders in the same workspace are **out of scope**.
+Other CRM folders in the same workspace are **out of scope** unless Suryaa names them.
 
 ---
 
