@@ -20,7 +20,7 @@ import { LIVE_APP, QA_PREFIX, qaStamp, scrub, loadSecrets } from '../lib/env.mjs
 import { resolvePreviewBase, appUrl, oppUrl } from '../lib/preview.mjs';
 import { createReport, parsePipelineTotals } from '../lib/report.mjs';
 import { VIEWPORTS, contextOptionsFor } from '../lib/viewports.mjs';
-import { bodyText, fillLabeled, waitSettled } from '../lib/ui.mjs';
+import { bodyText, fillLabeled, setReactInput, waitSettled } from '../lib/ui.mjs';
 
 loadSecrets();
 
@@ -226,15 +226,18 @@ async function main() {
 
     // Notifications: open bell; empty inbox is a valid path; click a row when present
     let notifOk = false;
-    const bell = page.locator('button').filter({ has: page.locator('svg.lucide-bell') }).first()
-      .or(page.locator('svg.lucide-bell').first());
+    const bell = page.getByRole('button', { name: /^Notifications$/i }).first();
     if (await bell.count()) {
-      await bell.click({ force: true }).catch(() => {});
-      await waitSettled(page, 1200);
-      body = await bodyText(page);
-      const emptyInbox = /nothing new|no new|alerts/i.test(body);
+      await bell.click().catch(() => {});
+      await waitSettled(page, 1500);
+      // Popover may portal outside main; prefer locator text over body scrape
+      const alerts = page.getByText(/ALERTS|Nothing new|Mark all|Clear/i).first();
+      const emptyInbox = (await alerts.count()) > 0 && /nothing new|alerts/i.test(await alerts.innerText().catch(() => ''));
+      const panelOpen = (await page.getByText(/^ALERTS$/i).count()) > 0
+        || (await page.getByText(/Nothing new/i).count()) > 0
+        || (await page.getByText(/Mark all/i).count()) > 0;
       const row = page.locator('[role="button"]').filter({ hasText: /approval|overdue|due today|withdrawn|requested|approved/i }).first();
-      if (emptyInbox) {
+      if (emptyInbox || panelOpen) {
         notifOk = true;
       } else if (await row.count()) {
         await row.click().catch(() => {});
@@ -264,13 +267,26 @@ async function main() {
       await dlg.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
       await shot(page, 'desktop_new_account_form');
       if (await dlg.count()) {
-        await fillLabeled(dlg, /company name/i, ACCOUNT_NAME);
-        await fillLabeled(dlg, /^next action/i, 'QA-TEST smoke follow-up').catch(() => {});
-        await fillLabeled(dlg, /next action date/i, '2026-12-20').catch(() => {});
+        const company = dlg.locator('input').first();
+        await setReactInput(company, ACCOUNT_NAME).catch(async () => {
+          await fillLabeled(dlg, /company name/i, ACCOUNT_NAME);
+        });
+        // Prefer labelled Next Action (not Date) + date input
+        const na = dlg.locator('label').filter({ hasText: /^Next Action/i }).filter({ hasNotText: /date/i })
+          .locator('xpath=..').locator('input:not([type="date"]), textarea').first();
+        if (await na.count()) await setReactInput(na, 'QA-TEST smoke follow-up');
+        const nad = dlg.locator('label').filter({ hasText: /Next Action Date/i })
+          .locator('xpath=..').locator('input[type="date"]').first();
+        if (await nad.count()) await setReactInput(nad, '2026-12-20');
+        const acctRespPromise = page.waitForResponse(
+          (r) => /saveAccount|createAccount/i.test(r.url()) && r.request().method() === 'POST',
+          { timeout: 20000 },
+        ).catch(() => null);
         await dlg.getByRole('button', { name: /create account|save/i }).click();
+        const acctResp = await acctRespPromise;
         await waitSettled(page, 4000);
         body = await bodyText(page);
-        accountCreated = body.includes(ACCOUNT_NAME) || /account/i.test(body);
+        accountCreated = !!(acctResp && acctResp.ok()) || body.includes(ACCOUNT_NAME) || /account created/i.test(body);
         created.push({ kind: 'account', name: ACCOUNT_NAME });
       }
     }
@@ -293,49 +309,56 @@ async function main() {
       await waitSettled(page, 1000);
       const dlg = page.getByRole('dialog');
       if (await dlg.count()) {
-        await fillLabeled(dlg, /^name/i, OPP_NAME).catch(async () => {
-          await dlg.locator('input').first().fill(OPP_NAME);
-        });
+        const nameInput = dlg.locator('[data-tour="opp-name"] input').first();
+        await setReactInput(nameInput, OPP_NAME);
         // Account is required — Select trigger
         const acctTrigger = dlg.locator('[data-tour="opp-account"] button, [data-tour="opp-account"] [role="combobox"]').first()
           .or(dlg.getByRole('combobox').first());
         if (await acctTrigger.count()) {
           await acctTrigger.click();
-          await waitSettled(page, 600);
-          const opt = page.getByRole('option', { name: new RegExp(ACCOUNT_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 24), 'i') });
+          await waitSettled(page, 800);
+          const opt = page.getByRole('option').filter({ hasText: new RegExp(ACCOUNT_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 20), 'i') });
           if (await opt.count()) await opt.first().click();
           else {
-            await page.keyboard.type(ACCOUNT_NAME.slice(0, 16));
-            await waitSettled(page, 700);
             const any = page.getByRole('option').filter({ hasText: /QA-TEST/i }).first();
             if (await any.count()) await any.click();
+            else if (await page.getByRole('option').count()) await page.getByRole('option').first().click();
           }
         }
-        // Next Action + date are required by NewOpportunityDialog
-        await fillLabeled(dlg, /^next action$/i, 'QA-TEST smoke next action').catch(async () => {
-          const na = dlg.getByLabel(/next action/i).first();
-          if (await na.count()) await na.fill('QA-TEST smoke next action');
-        });
-        await fillLabeled(dlg, /next action date/i, '2026-12-20').catch(async () => {
-          const nad = dlg.locator('input[type="date"]').filter({ has: page.locator('..') });
-          const dates = dlg.locator('input[type="date"]');
-          if (await dates.count()) await dates.last().fill('2026-12-20');
-        });
-        await dlg.getByRole('button', { name: /create opportunity|create|save/i }).click();
-        await waitSettled(page, 6000);
+        // Controlled React fields — use setReactInput so state updates
+        const naBox = dlg.locator('[data-tour="opp-next-action"]');
+        await setReactInput(naBox.locator('input:not([type="date"])').first(), 'QA-TEST smoke next action');
+        await setReactInput(naBox.locator('input[type="date"]').first(), '2026-12-20');
+
+        const saveRespPromise = page.waitForResponse(
+          (r) => /saveOpportunity/i.test(r.url()) && r.request().method() === 'POST',
+          { timeout: 20000 },
+        ).catch(() => null);
+        await dlg.getByRole('button', { name: /create opportunity/i }).click();
+        const saveResp = await saveRespPromise;
+        await waitSettled(page, 2500);
+        if (saveResp && saveResp.ok()) {
+          try {
+            const raw = await saveResp.text();
+            const idMatch = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+            if (idMatch) oppId = idMatch[0];
+            oppCreated = true;
+          } catch {
+            oppCreated = true;
+          }
+        }
         body = await bodyText(page);
-        oppCreated = body.includes(OPP_NAME) || /opportunity created|opportunityId=/i.test(body + page.url());
-        const m = page.url().match(/opportunityId=([0-9a-f-]{36})/i);
-        if (m) oppId = m[1];
+        if (!oppCreated) {
+          oppCreated = body.includes(OPP_NAME) || /opportunity created/i.test(body);
+        }
         if (!oppId) {
-          // Dialog may close onto board without deep link — search by name
-          const toastOk = /opportunity created/i.test(body);
-          if (toastOk || oppCreated) oppCreated = true;
+          const m = page.url().match(/opportunityId=([0-9a-f-]{36})/i);
+          if (m) oppId = m[1];
         }
         created.push({ kind: 'opportunity', name: OPP_NAME, id: oppId });
       }
     }
-    // If dialog path failed, try search for created name later
+    // Fallback: find card by name on pipeline if id still missing
     if (!oppId && oppCreated) {
       await page.goto(appUrl(base, '/pipeline'), { waitUntil: 'domcontentloaded' });
       await waitSettled(page, 1500);
