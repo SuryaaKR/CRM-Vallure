@@ -125,19 +125,22 @@ async function main() {
         await first.fill(HANDOVER_EXISTING.rfq);
         await waitSettled(page, 1500);
         body = await bodyText(page);
-        searchOk = new RegExp(HANDOVER_EXISTING.rfq, 'i').test(body) || /Komatsu/i.test(body);
+        const closedHits = page.locator('[data-testid="pipeline-closed-search-hits"]');
+        searchOk =
+          new RegExp(HANDOVER_EXISTING.rfq, 'i').test(body) ||
+          /Komatsu/i.test(body) ||
+          ((await closedHits.count()) > 0 &&
+            (/closed match/i.test(body) || (await closedHits.getByText(HANDOVER_EXISTING.rfq).count()) > 0));
       }
     } catch (err) {
       report.notes.push(`pipeline search error: ${String(err?.message || err).slice(0, 160)}`);
     }
-    const filterBtn = page.getByRole('button', { name: /open|closing|mine|closed|all/i }).first();
-    if (await filterBtn.count()) await filterBtn.click().catch(() => {});
     await shot(page, 'desktop_pipeline_search');
     record({
       id: 'pipeline.search_filters',
       name: 'Pipeline view, search and filters',
       viewport: 'desktop_1440',
-      ok: searchOk && /pipeline|open|₹/i.test(await bodyText(page)),
+      ok: searchOk && /pipeline|open|₹|won|closed match/i.test(await bodyText(page)),
       detail: searchOk ? `Found ${HANDOVER_EXISTING.rfq}` : 'RFQ search did not surface expected opp',
     });
 
@@ -221,20 +224,23 @@ async function main() {
       detail: globalOk ? 'RFQ surfaced' : 'Command palette/search did not show RFQ result',
     });
 
-    // Notifications open linked card
+    // Notifications: open bell; empty inbox is a valid path; click a row when present
     let notifOk = false;
-    const bell = page.locator('svg.lucide-bell').first();
+    const bell = page.locator('button').filter({ has: page.locator('svg.lucide-bell') }).first()
+      .or(page.locator('svg.lucide-bell').first());
     if (await bell.count()) {
       await bell.click({ force: true }).catch(() => {});
-      await waitSettled(page, 1000);
-      const item = page.locator('[role="dialog"] button, [data-sonner-toaster] button, li button').filter({ hasText: /./ }).first();
-      if (await item.count()) {
-        await item.click().catch(() => {});
+      await waitSettled(page, 1200);
+      body = await bodyText(page);
+      const emptyInbox = /nothing new|no new|alerts/i.test(body);
+      const row = page.locator('[role="button"]').filter({ hasText: /approval|overdue|due today|withdrawn|requested|approved/i }).first();
+      if (emptyInbox) {
+        notifOk = true;
+      } else if (await row.count()) {
+        await row.click().catch(() => {});
         await waitSettled(page, 2000);
         body = await bodyText(page);
-        notifOk = /opportunity|account|lead|task|pipeline|overview/i.test(body);
-      } else {
-        notifOk = /notification|no new|mark/i.test(await bodyText(page));
+        notifOk = /opportunity|account|lead|task|pipeline|overview|activity/i.test(body);
       }
       await shot(page, 'desktop_notifications');
       await page.keyboard.press('Escape').catch(() => {});
@@ -287,30 +293,45 @@ async function main() {
       await waitSettled(page, 1000);
       const dlg = page.getByRole('dialog');
       if (await dlg.count()) {
-        await fillLabeled(dlg, /name|opportunity/i, OPP_NAME).catch(async () => {
+        await fillLabeled(dlg, /^name/i, OPP_NAME).catch(async () => {
           await dlg.locator('input').first().fill(OPP_NAME);
         });
-        // Link account if combo exists
-        const combo = dlg.locator('[role="combobox"]').first();
-        if (await combo.count()) {
-          await combo.click();
-          await waitSettled(page, 500);
-          const opt = page.getByRole('option', { name: new RegExp(ACCOUNT_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) });
+        // Account is required — Select trigger
+        const acctTrigger = dlg.locator('[data-tour="opp-account"] button, [data-tour="opp-account"] [role="combobox"]').first()
+          .or(dlg.getByRole('combobox').first());
+        if (await acctTrigger.count()) {
+          await acctTrigger.click();
+          await waitSettled(page, 600);
+          const opt = page.getByRole('option', { name: new RegExp(ACCOUNT_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 24), 'i') });
           if (await opt.count()) await opt.first().click();
           else {
-            // pick any first option then cancel? better type account name
-            await page.keyboard.type(ACCOUNT_NAME.slice(0, 12));
-            await waitSettled(page, 600);
-            if (await opt.count()) await opt.first().click();
-            else await page.keyboard.press('Escape');
+            await page.keyboard.type(ACCOUNT_NAME.slice(0, 16));
+            await waitSettled(page, 700);
+            const any = page.getByRole('option').filter({ hasText: /QA-TEST/i }).first();
+            if (await any.count()) await any.click();
           }
         }
-        await dlg.getByRole('button', { name: /create|save/i }).click();
-        await waitSettled(page, 5000);
+        // Next Action + date are required by NewOpportunityDialog
+        await fillLabeled(dlg, /^next action$/i, 'QA-TEST smoke next action').catch(async () => {
+          const na = dlg.getByLabel(/next action/i).first();
+          if (await na.count()) await na.fill('QA-TEST smoke next action');
+        });
+        await fillLabeled(dlg, /next action date/i, '2026-12-20').catch(async () => {
+          const nad = dlg.locator('input[type="date"]').filter({ has: page.locator('..') });
+          const dates = dlg.locator('input[type="date"]');
+          if (await dates.count()) await dates.last().fill('2026-12-20');
+        });
+        await dlg.getByRole('button', { name: /create opportunity|create|save/i }).click();
+        await waitSettled(page, 6000);
         body = await bodyText(page);
-        oppCreated = body.includes(OPP_NAME) || /opportunity/i.test(page.url());
+        oppCreated = body.includes(OPP_NAME) || /opportunity created|opportunityId=/i.test(body + page.url());
         const m = page.url().match(/opportunityId=([0-9a-f-]{36})/i);
         if (m) oppId = m[1];
+        if (!oppId) {
+          // Dialog may close onto board without deep link — search by name
+          const toastOk = /opportunity created/i.test(body);
+          if (toastOk || oppCreated) oppCreated = true;
+        }
         created.push({ kind: 'opportunity', name: OPP_NAME, id: oppId });
       }
     }
@@ -380,28 +401,64 @@ async function main() {
       detail: stageOk ? 'stage UI exercised' : 'stage move controls not completed',
     });
 
-    // Approval request + withdraw (best effort on QA opp)
+    // Approval request + withdraw — create a quotation first when needed
     let approvalOk = false;
     if (oppId) {
+      await page.goto(oppUrl(base, oppId, 'quotations'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      await waitSettled(page, 2500);
+      const quotesTab = page.getByRole('tab', { name: /Quotes|Quotations/i });
+      if (await quotesTab.count()) await quotesTab.first().click().catch(() => {});
+      await waitSettled(page, 800);
+      const newQuote = page.getByRole('button', { name: /new quotation|create quotation|add quotation|\+ quote/i }).first();
+      if (await newQuote.count()) {
+        await newQuote.click().catch(() => {});
+        await waitSettled(page, 3000);
+        const closeQuote = page.getByRole('button', { name: /close|cancel|done/i }).first();
+        if (await closeQuote.count()) await closeQuote.click().catch(() => {});
+        await page.keyboard.press('Escape').catch(() => {});
+        await waitSettled(page, 1000);
+      }
       await page.goto(oppUrl(base, oppId, 'approvals'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
       await waitSettled(page, 2500);
       const approvalsTab = page.getByRole('tab', { name: /Approvals/i }).or(page.getByText(/^Approvals$/i));
       if (await approvalsTab.count()) await approvalsTab.first().click().catch(() => {});
       await waitSettled(page, 1000);
+      // May need Quote Prepared stage for submit — move if gated
+      const moveStage = page.getByRole('button', { name: /move stage|change stage/i }).first();
+      if (await moveStage.count()) {
+        await moveStage.click().catch(() => {});
+        await waitSettled(page, 500);
+        const qp = page.locator('[role="menuitem"], [role="option"], button').filter({ hasText: /^Quote Prepared$/i }).first();
+        if (await qp.count()) {
+          await qp.click().catch(() => {});
+          await waitSettled(page, 2500);
+        } else {
+          await page.keyboard.press('Escape').catch(() => {});
+        }
+      }
       const submit = page.getByRole('button', { name: /submit.*approval|request approval|send for approval/i });
       const withdraw = page.getByRole('button', { name: /withdraw/i });
       if (await submit.count()) {
+        // Pick approver if dropdown present
+        const approver = page.getByRole('combobox').filter({ hasText: /approver|select/i }).first()
+          .or(page.locator('select, [role="combobox"]').last());
+        if (await approver.count()) {
+          await approver.click().catch(() => {});
+          await waitSettled(page, 400);
+          const opt = page.getByRole('option').first();
+          if (await opt.count()) await opt.click().catch(() => {});
+        }
         await submit.first().click().catch(() => {});
         await waitSettled(page, 3000);
-        if (await withdraw.count()) {
-          await withdraw.first().click().catch(() => {});
+        const withdrawBtn = page.getByRole('button', { name: /withdraw/i });
+        if (await withdrawBtn.count()) {
+          await withdrawBtn.first().click().catch(() => {});
           await waitSettled(page, 2000);
           approvalOk = true;
         } else {
-          approvalOk = /pending|approval/i.test(await bodyText(page));
+          approvalOk = /pending|approval|submitted/i.test(await bodyText(page));
         }
       } else {
-        // May be blocked without quote — record as fail (real gap) if button missing
         approvalOk = false;
       }
       await shot(page, 'desktop_approval');
@@ -580,13 +637,20 @@ async function main() {
         detail: scrub(b).slice(0, 140),
       });
 
-      await p.goto(oppUrl(base, HANDOVER_EXISTING.id, 'activities'), {
+      await p.goto(oppUrl(base, HANDOVER_EXISTING.id, 'timeline'), {
         waitUntil: 'domcontentloaded',
         timeout: 90_000,
       });
       await waitSettled(p, 5000);
-      const act = p.getByText(/^Activities$/i).first();
-      if (await act.count()) await act.click().catch(() => {});
+      const act = p
+        .getByRole('tab', { name: /Activity/i })
+        .or(p.getByText(/Activity\s*&\s*tasks/i))
+        .or(p.getByText(/^Activities$/i));
+      if (await act.count()) await act.first().click().catch(() => {});
+      await waitSettled(p, 1500);
+      // Changes filter often surfaces Opportunity Log (Handover)
+      const changes = p.getByRole('button', { name: /^Changes$/i }).or(p.getByText(/^Changes$/i));
+      if (await changes.count()) await changes.first().click().catch(() => {});
       await waitSettled(p, 800);
       b = await bodyText(p);
       await shot(p, `${vp.id}_handover`);

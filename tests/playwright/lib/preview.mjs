@@ -52,6 +52,10 @@ export function appUrl(base, pathname = '/', extraQuery = '') {
 
 export function oppUrl(base, opportunityId, tab) {
   const parts = [`opportunityId=${encodeURIComponent(opportunityId)}`];
-  if (tab) parts.push(`tab=${encodeURIComponent(tab)}`);
+  if (tab) {
+    // Align with resolveOpportunityDetailTab — activities/quotes are aliases.
+    const mapped = tab === 'activities' ? 'timeline' : tab === 'quotes' ? 'quotations' : tab;
+    parts.push(`tab=${encodeURIComponent(mapped)}`);
+  }
   return appUrl(base, '/pipeline', parts.join('&'));
 }
