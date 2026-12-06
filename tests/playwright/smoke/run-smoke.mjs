@@ -20,7 +20,7 @@ import { LIVE_APP, QA_PREFIX, qaStamp, scrub, loadSecrets } from '../lib/env.mjs
 import { resolvePreviewBase, appUrl, oppUrl } from '../lib/preview.mjs';
 import { createReport, parsePipelineTotals } from '../lib/report.mjs';
 import { VIEWPORTS, contextOptionsFor } from '../lib/viewports.mjs';
-import { bodyText, fillLabeled, setReactInput, waitSettled } from '../lib/ui.mjs';
+import { bodyText, callServerFn, fillLabeled, setReactInput, waitSettled } from '../lib/ui.mjs';
 
 loadSecrets();
 
@@ -524,22 +524,47 @@ async function main() {
 
       await page.goto(appUrl(base, '/tasks'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
       await waitSettled(page, 2000);
-      const newTask = page.getByRole('button', { name: /new task|add task/i });
-      if (await newTask.count()) {
-        await newTask.click();
-        await waitSettled(page, 800);
-        const dlg = page.getByRole('dialog');
-        if (await dlg.count()) {
-          await setReactInput(dlg.locator('input').first(), TASK_TITLE);
-          const taskRespPromise = page.waitForResponse(
-            (r) => /saveTask|createTask/i.test(r.url()) && r.request().method() === 'POST',
-            { timeout: 15000 },
-          ).catch(() => null);
-          await dlg.getByRole('button', { name: /create|save/i }).click().catch(() => {});
-          const taskResp = await taskRespPromise;
-          await waitSettled(page, 2500);
-          taskOk = !!(taskResp && taskResp.ok()) || (await bodyText(page)).includes(TASK_TITLE);
-          created.push({ kind: 'task', name: TASK_TITLE });
+      // Prefer quick-add (title only). Full drawer requires Assigned To + Due Date.
+      const quick = page.getByPlaceholder(/Add a task/i);
+      if (await quick.count()) {
+        await setReactInput(quick.first(), TASK_TITLE);
+        const taskRespPromise = page.waitForResponse(
+          (r) => /saveTask/i.test(r.url()) && r.request().method() === 'POST',
+          { timeout: 15000 },
+        ).catch(() => null);
+        await quick.first().press('Enter');
+        const taskResp = await taskRespPromise;
+        await waitSettled(page, 2500);
+        taskOk = !!(taskResp && taskResp.ok()) || (await bodyText(page)).includes(TASK_TITLE);
+        created.push({ kind: 'task', name: TASK_TITLE });
+      } else {
+        const newTask = page.getByRole('button', { name: /new task|add task/i });
+        if (await newTask.count()) {
+          await newTask.click();
+          await waitSettled(page, 1000);
+          const sheet = page.getByRole('dialog').or(page.locator('[role="dialog"]'));
+          if (await sheet.count()) {
+            await setReactInput(sheet.locator('input').filter({ hasNot: page.locator('[type="date"]') }).first(), TASK_TITLE);
+            await setReactInput(sheet.locator('input[type="date"]').first(), '2026-12-20');
+            const assignee = sheet.locator('label').filter({ hasText: /Assigned To/i })
+              .locator('xpath=..').getByRole('combobox').first();
+            if (await assignee.count()) {
+              await assignee.click();
+              await waitSettled(page, 500);
+              const me = page.getByRole('option').filter({ hasText: /CRM Test Agent|Test Agent/i }).first()
+                .or(page.getByRole('option').first());
+              if (await me.count()) await me.click();
+            }
+            const taskRespPromise = page.waitForResponse(
+              (r) => /saveTask/i.test(r.url()) && r.request().method() === 'POST',
+              { timeout: 15000 },
+            ).catch(() => null);
+            await sheet.getByRole('button', { name: /Create Task|Save/i }).click();
+            const taskResp = await taskRespPromise;
+            await waitSettled(page, 2500);
+            taskOk = !!(taskResp && taskResp.ok()) || (await bodyText(page)).includes(TASK_TITLE);
+            created.push({ kind: 'task', name: TASK_TITLE });
+          }
         }
       }
       await shot(page, 'desktop_task');
@@ -702,48 +727,57 @@ async function main() {
     const cleanup = { searched: false, deletedNames: [], remaining: [] };
     await page.goto(appUrl(base, '/pipeline'), { waitUntil: 'domcontentloaded' });
     await waitSettled(page, 2000);
+    // Clear stalled-only chip so QA cards are not hidden from leftover checks
+    const stalledChip = page.getByRole('button', { name: /Stalled\s*>\s*30d/i });
+    if (await stalledChip.count()) {
+      const pressed = await stalledChip.getAttribute('style').catch(() => '');
+      if (/risk/i.test(pressed || '') || (await page.getByText(/stalled only/i).count()) > 0) {
+        await stalledChip.click().catch(() => {});
+        await waitSettled(page, 800);
+      }
+    }
+    const clearFilters = page.getByRole('button', { name: /clear|reset filters|Clear all/i });
+    if (await clearFilters.count()) await clearFilters.first().click().catch(() => {});
     const s = page.getByPlaceholder(/Opportunity, customer or RFQ/i).or(page.locator('input[placeholder*="Search" i]'));
     if (await s.count()) {
       await s.first().fill(QA_PREFIX);
       await waitSettled(page, 1500);
       cleanup.searched = true;
     }
-    // Try open QA opp and archive
+    // Archive via serverFn (Edit drawer archive is not reachable from desktop 360)
     if (oppId) {
-      await page.goto(oppUrl(base, oppId), { waitUntil: 'domcontentloaded' });
-      await waitSettled(page, 2500);
-      const more = page.getByRole('button', { name: /more|actions|⋯|…/i }).or(page.locator('button').filter({ has: page.locator('svg.lucide-ellipsis, svg.lucide-more-horizontal') }));
-      if (await more.count()) await more.first().click().catch(() => {});
-      const archive = page.getByRole('menuitem', { name: /archive|delete/i }).or(page.getByText(/^Archive$/i));
-      if (await archive.count()) {
-        await archive.first().click().catch(() => {});
-        await waitSettled(page, 1500);
-        const confirm = page.getByRole('button', { name: /confirm|archive|delete|yes/i });
-        if (await confirm.count()) await confirm.last().click().catch(() => {});
-        await waitSettled(page, 2500);
-        cleanup.deletedNames.push(OPP_NAME);
-      }
+      const archOpp = await callServerFn(page, 'archiveRecord', {
+        tableType: 'Opportunities',
+        recordId: oppId,
+      }).catch((e) => ({ ok: false, text: String(e) }));
+      if (archOpp?.ok) cleanup.deletedNames.push(OPP_NAME);
+      else report.notes.push(`archive opp failed: ${String(archOpp?.text || '').slice(0, 120)}`);
     }
-    // Accounts cleanup
-    await page.goto(appUrl(base, '/accounts'), { waitUntil: 'domcontentloaded' });
-    await waitSettled(page, 1500);
-    const as = page.locator('input[placeholder*="search" i], input[placeholder*="compan" i]').first();
-    if (await as.count()) {
-      await as.fill(ACCOUNT_NAME);
+    // Resolve QA account id from list page if needed, then archive via serverFn
+    let accountId = created.find((c) => c.kind === 'account')?.id || null;
+    if (!accountId) {
+      await page.goto(appUrl(base, '/accounts'), { waitUntil: 'domcontentloaded' });
       await waitSettled(page, 1500);
+      const as = page.locator('input[placeholder*="search" i], input[placeholder*="compan" i]').first();
+      if (await as.count()) {
+        await as.fill(ACCOUNT_NAME);
+        await waitSettled(page, 1500);
+      }
+      // Prefer serverFn archive when we can resolve id from deep link
       const row = page.getByText(ACCOUNT_NAME).first();
       if (await row.count()) {
         await row.click();
         await waitSettled(page, 2000);
-        const arch = page.getByRole('button', { name: /archive|delete/i });
-        if (await arch.count()) {
-          await arch.first().click().catch(() => {});
-          await waitSettled(page, 1500);
-          const confirm = page.getByRole('button', { name: /confirm|archive|delete|yes/i });
-          if (await confirm.count()) await confirm.last().click().catch(() => {});
-          cleanup.deletedNames.push(ACCOUNT_NAME);
-        }
+        accountId = page.url().match(/accountId=([0-9a-f-]{36})/i)?.[1] || null;
       }
+    }
+    if (accountId) {
+      const archAcct = await callServerFn(page, 'archiveRecord', {
+        tableType: 'Accounts',
+        recordId: accountId,
+      }).catch((e) => ({ ok: false, text: String(e) }));
+      if (archAcct?.ok) cleanup.deletedNames.push(ACCOUNT_NAME);
+      else report.notes.push(`archive account failed: ${String(archAcct?.text || '').slice(0, 120)}`);
     }
 
     // Write cleanup manifest for Zite hard-delete follow-up
@@ -757,15 +791,34 @@ async function main() {
     fs.writeFileSync(path.join(OUT, 'cleanup-manifest.json'), JSON.stringify(cleanupManifest, null, 2));
     report.notes.push('Wrote cleanup-manifest.json for hard-delete of any leftovers');
 
-    // Verify leftovers via UI search
+    // Verify leftovers via UI search (filters cleared) + deep-link probe
     await page.goto(appUrl(base, '/pipeline'), { waitUntil: 'domcontentloaded' });
     await waitSettled(page, 2000);
-    if (await s.count()) {
-      await s.first().fill(OPP_NAME);
+    const stalledChip2 = page.getByRole('button', { name: /Stalled\s*>\s*30d/i });
+    if (await stalledChip2.count()) {
+      const style = await stalledChip2.getAttribute('style').catch(() => '');
+      if (/risk/i.test(style || '')) await stalledChip2.click().catch(() => {});
+    }
+    const searchBox = page.getByPlaceholder(/Opportunity, customer or RFQ/i).or(page.locator('input[placeholder*="Search" i]'));
+    if (await searchBox.count()) {
+      await searchBox.first().fill(OPP_NAME);
       await waitSettled(page, 1500);
     }
     const afterSearch = await bodyText(page);
-    const leftoverOpp = afterSearch.includes(OPP_NAME) && !/0 of 0|No opportunities|no results/i.test(afterSearch);
+    let leftoverOpp = afterSearch.includes(OPP_NAME) && !/0 of 0|No opportunities|no results/i.test(afterSearch);
+    // If archive succeeded, deep-link may still open the record — only treat as leftover
+    // when it is still on the open board (search hit) or archive did not run.
+    if (!leftoverOpp && oppId && !cleanup.deletedNames.includes(OPP_NAME)) {
+      await page.goto(oppUrl(base, oppId), { waitUntil: 'domcontentloaded' });
+      await waitSettled(page, 2500);
+      const deep = await bodyText(page);
+      if (
+        deep.includes(OPP_NAME) &&
+        !/not found|doesn’t exist|doesn't exist|missing|archived/i.test(deep)
+      ) {
+        leftoverOpp = true;
+      }
+    }
     if (leftoverOpp) cleanup.remaining.push(OPP_NAME);
     await shot(page, 'cleanup_pipeline_search');
 
