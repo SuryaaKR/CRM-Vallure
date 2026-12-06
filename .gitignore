@@ -1,0 +1,14 @@
+# Playwright auth state (contains session cookies — never commit)
+.auth/
+**/playwright/.auth/
+.playwright-mcp/
+.env
+.env.*
+!.env.example
+node_modules/
+test-results/
+playwright-report/
+# Local backup payloads can be huge — keep under Agent Store / artifacts
+crm-backups/
+*.env
+
