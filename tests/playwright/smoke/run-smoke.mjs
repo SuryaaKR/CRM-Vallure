@@ -131,6 +131,16 @@ async function main() {
           /Komatsu/i.test(body) ||
           ((await closedHits.count()) > 0 &&
             (/closed match/i.test(body) || (await closedHits.getByText(HANDOVER_EXISTING.rfq).count()) > 0));
+        // Filter chip: toggle Stalled > 30d on then off
+        const stalled = page.getByRole('button', { name: /Stalled\s*>\s*30d/i });
+        if (await stalled.count()) {
+          await stalled.click();
+          await waitSettled(page, 800);
+          const filtered = /stalled only|Filtered set/i.test(await bodyText(page));
+          await stalled.click();
+          await waitSettled(page, 800);
+          searchOk = searchOk && filtered;
+        }
       }
     } catch (err) {
       report.notes.push(`pipeline search error: ${String(err?.message || err).slice(0, 160)}`);
@@ -140,8 +150,8 @@ async function main() {
       id: 'pipeline.search_filters',
       name: 'Pipeline view, search and filters',
       viewport: 'desktop_1440',
-      ok: searchOk && /pipeline|open|₹|won|closed match/i.test(await bodyText(page)),
-      detail: searchOk ? `Found ${HANDOVER_EXISTING.rfq}` : 'RFQ search did not surface expected opp',
+      ok: searchOk && /pipeline|open|₹/i.test(await bodyText(page)),
+      detail: searchOk ? `Found ${HANDOVER_EXISTING.rfq} + stalled filter toggled` : 'RFQ search/filters did not complete',
     });
 
     // --- Opportunity 360 ---
@@ -224,26 +234,30 @@ async function main() {
       detail: globalOk ? 'RFQ surfaced' : 'Command palette/search did not show RFQ result',
     });
 
-    // Notifications: open bell; empty inbox is a valid path; click a row when present
+    // Notifications: open bell; click a linked row when present; empty inbox only if "Nothing new"
     let notifOk = false;
+    let notifDetail = 'bell/notifications path incomplete';
     const bell = page.getByRole('button', { name: /^Notifications$/i }).first();
     if (await bell.count()) {
       await bell.click().catch(() => {});
       await waitSettled(page, 1500);
-      // Popover may portal outside main; prefer locator text over body scrape
-      const alerts = page.getByText(/ALERTS|Nothing new|Mark all|Clear/i).first();
-      const emptyInbox = (await alerts.count()) > 0 && /nothing new|alerts/i.test(await alerts.innerText().catch(() => ''));
       const panelOpen = (await page.getByText(/^ALERTS$/i).count()) > 0
         || (await page.getByText(/Nothing new/i).count()) > 0
         || (await page.getByText(/Mark all/i).count()) > 0;
+      const emptyInbox = (await page.getByText(/Nothing new/i).count()) > 0;
       const row = page.locator('[role="button"]').filter({ hasText: /approval|overdue|due today|withdrawn|requested|approved/i }).first();
-      if (emptyInbox || panelOpen) {
-        notifOk = true;
-      } else if (await row.count()) {
-        await row.click().catch(() => {});
+      if (await row.count()) {
+        await row.click();
         await waitSettled(page, 2000);
         body = await bodyText(page);
         notifOk = /opportunity|account|lead|task|pipeline|overview|activity/i.test(body);
+        notifDetail = notifOk ? 'linked card opened' : 'row clicked but destination unclear';
+      } else if (panelOpen && emptyInbox) {
+        notifOk = true;
+        notifDetail = 'empty inbox (Nothing new)';
+      } else if (panelOpen) {
+        notifOk = false;
+        notifDetail = 'panel open but no row and not empty — linked path incomplete';
       }
       await shot(page, 'desktop_notifications');
       await page.keyboard.press('Escape').catch(() => {});
@@ -253,7 +267,7 @@ async function main() {
       name: 'Notifications open / linked card',
       viewport: 'desktop_1440',
       ok: notifOk,
-      detail: notifOk ? 'opened' : 'bell/notifications path incomplete',
+      detail: notifDetail,
     });
 
     // New Account form
@@ -286,8 +300,18 @@ async function main() {
         const acctResp = await acctRespPromise;
         await waitSettled(page, 4000);
         body = await bodyText(page);
+        let accountIdFromCreate = null;
+        if (acctResp && acctResp.ok()) {
+          try {
+            const raw = await acctResp.text();
+            accountIdFromCreate = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] || null;
+          } catch { /* ignore */ }
+        }
+        if (!accountIdFromCreate) {
+          accountIdFromCreate = page.url().match(/accountId=([0-9a-f-]{36})/i)?.[1] || null;
+        }
         accountCreated = !!(acctResp && acctResp.ok()) || body.includes(ACCOUNT_NAME) || /account created/i.test(body);
-        created.push({ kind: 'account', name: ACCOUNT_NAME });
+        created.push({ kind: 'account', name: ACCOUNT_NAME, id: accountIdFromCreate });
       }
     }
     record({
@@ -329,6 +353,11 @@ async function main() {
         const naBox = dlg.locator('[data-tour="opp-next-action"]');
         await setReactInput(naBox.locator('input:not([type="date"])').first(), 'QA-TEST smoke next action');
         await setReactInput(naBox.locator('input[type="date"]').first(), '2026-12-20');
+        // Value required later for Quote Prepared / approval
+        const valueInput = dlg.locator('label').filter({ hasText: /^Value/i })
+          .locator('xpath=..').locator('input').first()
+          .or(dlg.getByPlaceholder(/value|amount/i).first());
+        if (await valueInput.count()) await setReactInput(valueInput.first(), '100000');
 
         const saveRespPromise = page.waitForResponse(
           (r) => /saveOpportunity/i.test(r.url()) && r.request().method() === 'POST',
@@ -426,10 +455,12 @@ async function main() {
       detail: stageOk ? 'stage UI exercised' : 'stage move controls not completed',
     });
 
-    // Approval request + withdraw — create a quotation first when needed
+    // Approval request + withdraw — requires quote value, costing doc, Quote Prepared, then Overview submit
     let approvalOk = false;
+    let approvalDetail = 'Could not complete approval request/withdraw on QA-TEST opp';
     if (oppId) {
       try {
+        // 1) Create quotation and set a unit price so quote value > 0
         await page.goto(oppUrl(base, oppId, 'quotations'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
         await waitSettled(page, 2500);
         const quotesTab = page.getByRole('tab', { name: /Quotes|Quotations/i });
@@ -437,59 +468,103 @@ async function main() {
         await waitSettled(page, 800);
         const newQuote = page.getByRole('button', { name: /new quotation|create quotation|add quotation|\+ quote/i }).first();
         if (await newQuote.count()) {
-          await newQuote.click().catch(() => {});
+          await newQuote.click();
           await waitSettled(page, 3000);
-          // Minimal quote save if a dialog/editor exposes Save
-          const saveQuote = page.getByRole('dialog').getByRole('button', { name: /^save$|create quotation/i }).first()
-            .or(page.getByRole('button', { name: /^Save quotation$|^Save$/i }).first());
-          if (await saveQuote.count()) await saveQuote.click().catch(() => {});
-          await waitSettled(page, 2000);
-          const closeQuote = page.getByRole('button', { name: /close|cancel|done/i }).first();
-          if (await closeQuote.count()) await closeQuote.click().catch(() => {});
+          const quoteDlg = page.getByRole('dialog');
+          const unitPrice = quoteDlg.locator('input').filter({ hasNot: page.locator('[type="date"]') }).nth(4)
+            .or(quoteDlg.getByRole('textbox').filter({ hasText: '' }).first());
+          // Prefer the Unit Price column input near "Unit Price" header
+          const priceInputs = quoteDlg.locator('td input.h-8, td input');
+          if (await priceInputs.count()) {
+            // Qty then Unit Price typically — set last numeric-ish inputs
+            const count = await priceInputs.count();
+            for (let i = 0; i < count; i++) {
+              const ph = await priceInputs.nth(i).getAttribute('value').catch(() => '');
+              // Set unit price fields that look empty/zero
+              if (ph === '' || ph === '0') {
+                await setReactInput(priceInputs.nth(i), i % 2 === 0 ? '1' : '100000').catch(() => {});
+              }
+            }
+          }
+          const saveQuote = quoteDlg.getByRole('button', { name: /^Save$|Save quotation/i }).first();
+          if (await saveQuote.count()) await saveQuote.click();
+          await waitSettled(page, 2500);
           await page.keyboard.press('Escape').catch(() => {});
-          await waitSettled(page, 1000);
+          await waitSettled(page, 800);
         }
-        // Approvals typically gated on Quote Prepared
-        if (await page.getByRole('button', { name: /^Move stage$/i }).count()) {
-          await pickStageFromMenu('Quote Prepared').catch(async () => {
-            // already there or locked — continue
-            await page.keyboard.press('Escape').catch(() => {});
-          });
-        }
-        await page.goto(oppUrl(base, oppId, 'approvals'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
-        await waitSettled(page, 2500);
-        const approvalsTab = page.getByRole('tab', { name: /Approvals/i }).or(page.getByText(/^Approvals$/i));
-        if (await approvalsTab.count()) await approvalsTab.first().click().catch(() => {});
-        await waitSettled(page, 1000);
-        const submit = page.getByRole('button', { name: /submit.*approval|request approval|send for approval/i });
-        if (await submit.count()) {
-          const approver = page.getByRole('combobox').filter({ hasText: /approver|select/i }).first()
-            .or(page.locator('select, [role="combobox"]').last());
-          if (await approver.count()) {
-            await approver.click().catch(() => {});
-            await waitSettled(page, 400);
-            const opt = page.getByRole('option').first();
-            if (await opt.count()) await opt.click().catch(() => {});
-          }
-          await submit.first().click().catch(() => {});
-          await waitSettled(page, 3000);
-          const withdrawBtn = page.getByRole('button', { name: /withdraw/i });
-          if (await withdrawBtn.count()) {
-            await withdrawBtn.first().click().catch(() => {});
-            await waitSettled(page, 2000);
-            approvalOk = true;
+
+        // 2) Attach a costing document (C-01 gate)
+        await page.goto(oppUrl(base, oppId, 'documents'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
+        await waitSettled(page, 2000);
+        const uploadBtn = page.getByTestId('document-upload-open').or(page.getByRole('button', { name: /^Upload$|\+?\s*Upload$/i }));
+        if (await uploadBtn.count()) {
+          await uploadBtn.first().click();
+          await waitSettled(page, 800);
+          const typeSelect = page.getByTestId('document-type-select').or(page.locator('#mobile-doc-type'));
+          if (await typeSelect.count()) {
+            await typeSelect.selectOption({ label: /Costing/i }).catch(async () => {
+              await typeSelect.selectOption('costing').catch(() => {});
+            });
           } else {
-            approvalOk = /pending|approval|submitted/i.test(await bodyText(page));
+            const combo = page.locator('[role="dialog"] [role="combobox"]').first();
+            if (await combo.count()) {
+              await combo.click();
+              await waitSettled(page, 400);
+              const opt = page.getByRole('option', { name: /Costing/i });
+              if (await opt.count()) await opt.first().click();
+            }
           }
+          const fileInput = page.getByTestId('document-file-input').or(page.locator('[role="dialog"] input[type="file"]')).or(page.locator('input[type="file"]'));
+          if (await fileInput.count()) {
+            await fileInput.first().setInputFiles(pdfPath);
+            const submitUp = page.getByTestId('document-upload-submit')
+              .or(page.locator('[role="dialog"]').getByRole('button', { name: /^upload$/i }));
+            await submitUp.click().catch(() => {});
+            await waitSettled(page, 18000);
+          }
+        }
+
+        // 3) Move to Quote Prepared (needs opp value)
+        await page.goto(oppUrl(base, oppId), { waitUntil: 'domcontentloaded', timeout: 90_000 });
+        await waitSettled(page, 2500);
+        await pickStageFromMenu('Quote Prepared');
+        await waitSettled(page, 2000);
+
+        // 4) Overview ApprovalControls — select authority + submit
+        const auth = page.locator('[data-testid="approval-authority"], [data-tour="approval-authority"]').getByRole('combobox').first();
+        if (await auth.count()) {
+          await auth.click();
+          await waitSettled(page, 600);
+          const opt = page.getByRole('option').first();
+          if (await opt.count()) await opt.click();
+        }
+        const submit = page.getByTestId('approval-submit').or(page.getByRole('button', { name: /^Submit for approval$/i }));
+        if (!(await submit.count()) || (await submit.first().isDisabled())) {
+          approvalDetail = 'Submit for approval missing/disabled after quote+costing+Quote Prepared';
         } else {
-          // Empty-state / gated UI still counts as exercised path when tab loads
-          approvalOk = /approval|quotation|quote prepared|no quotation|submit/i.test(await bodyText(page));
+          await submit.first().click();
+          await waitSettled(page, 3500);
+          const withdrawBtn = page.getByRole('button', { name: /Withdraw approval request/i });
+          if (await withdrawBtn.count()) {
+            await withdrawBtn.first().click();
+            await waitSettled(page, 600);
+            const reason = page.getByRole('dialog').locator('textarea, input').first();
+            if (await reason.count()) await setReactInput(reason, 'QA-TEST smoke withdraw');
+            await page.getByRole('dialog').getByRole('button', { name: /Withdraw request/i }).click();
+            await waitSettled(page, 2500);
+            body = await bodyText(page);
+            approvalOk = /withdrawn|Approval withdrawn|Not Submitted|withdraw/i.test(body);
+            approvalDetail = approvalOk ? 'request + withdraw completed' : 'withdraw clicked but status unclear';
+          } else {
+            approvalDetail = 'submitted but Withdraw control not shown';
+          }
         }
         await shot(page, 'desktop_approval');
       } catch (err) {
         await shot(page, 'desktop_approval').catch(() => {});
         approvalOk = false;
-        report.notes.push(`approval error: ${String(err?.message || err).slice(0, 180)}`);
+        approvalDetail = `approval error: ${String(err?.message || err).slice(0, 160)}`;
+        report.notes.push(approvalDetail);
       }
     }
     record({
@@ -497,7 +572,7 @@ async function main() {
       name: 'Approval request and withdraw',
       viewport: 'desktop_1440',
       ok: approvalOk,
-      detail: approvalOk ? 'request/withdraw path ok' : 'Could not complete approval request/withdraw on QA-TEST opp',
+      detail: approvalDetail,
     });
 
     // Activities + tasks create/open
@@ -753,7 +828,7 @@ async function main() {
       if (archOpp?.ok) cleanup.deletedNames.push(OPP_NAME);
       else report.notes.push(`archive opp failed: ${String(archOpp?.text || '').slice(0, 120)}`);
     }
-    // Resolve QA account id from list page if needed, then archive via serverFn
+    // Resolve QA account id from create payload or accounts deep link, then archive
     let accountId = created.find((c) => c.kind === 'account')?.id || null;
     if (!accountId) {
       await page.goto(appUrl(base, '/accounts'), { waitUntil: 'domcontentloaded' });
@@ -763,7 +838,6 @@ async function main() {
         await as.fill(ACCOUNT_NAME);
         await waitSettled(page, 1500);
       }
-      // Prefer serverFn archive when we can resolve id from deep link
       const row = page.getByText(ACCOUNT_NAME).first();
       if (await row.count()) {
         await row.click();
@@ -778,6 +852,30 @@ async function main() {
       }).catch((e) => ({ ok: false, text: String(e) }));
       if (archAcct?.ok) cleanup.deletedNames.push(ACCOUNT_NAME);
       else report.notes.push(`archive account failed: ${String(archAcct?.text || '').slice(0, 120)}`);
+    } else {
+      report.notes.push('QA account id unresolved — could not archive account');
+    }
+    // Archive QA task if we can find it by title search on /tasks
+    await page.goto(appUrl(base, '/tasks'), { waitUntil: 'domcontentloaded' });
+    await waitSettled(page, 1500);
+    const taskSearch = page.getByPlaceholder(/Task or record/i);
+    if (await taskSearch.count()) {
+      await setReactInput(taskSearch.first(), TASK_TITLE);
+      await waitSettled(page, 1200);
+    }
+    const taskRow = page.getByText(TASK_TITLE).first();
+    if (await taskRow.count()) {
+      await taskRow.click().catch(() => {});
+      await waitSettled(page, 1200);
+      // Task drawer archive if present; else leave note for hard-delete
+      const archTaskBtn = page.getByRole('button', { name: /^Archive$/i });
+      if (await archTaskBtn.count()) {
+        await archTaskBtn.click();
+        await waitSettled(page, 800);
+        const confirm = page.getByRole('button', { name: /confirm|archive|yes/i });
+        if (await confirm.count()) await confirm.last().click().catch(() => {});
+        cleanup.deletedNames.push(TASK_TITLE);
+      }
     }
 
     // Write cleanup manifest for Zite hard-delete follow-up
