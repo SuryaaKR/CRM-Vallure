@@ -483,9 +483,22 @@ async function main() {
               await setReactInput(rowInputs.nth(4), '100000'); // Unit Price
             }
           }
-          const saveQuote = quoteDlg.getByRole('button', { name: /^Save$|Save quotation/i }).first();
-          if (await saveQuote.count()) await saveQuote.click();
-          await waitSettled(page, 3000);
+          const saveDraft = page.getByRole('button', { name: /^Save Draft$/i }).first();
+          if (await saveDraft.count()) {
+            const saveRespP = page.waitForResponse(
+              (r) => /saveQuotation/i.test(r.url()) && r.request().method() === 'POST',
+              { timeout: 20000 },
+            ).catch(() => null);
+            await saveDraft.click();
+            await saveRespP;
+            await waitSettled(page, 2000);
+          }
+          const markReady = page.getByRole('button', { name: /^Mark Ready$/i }).first();
+          if (await markReady.count()) {
+            await markReady.click().catch(() => {});
+            await waitSettled(page, 2000);
+          }
+          await page.getByRole('button', { name: /^Close$/i }).first().click().catch(() => {});
           await page.keyboard.press('Escape').catch(() => {});
           await waitSettled(page, 800);
         }
@@ -553,11 +566,14 @@ async function main() {
               const withdrawBtn = page.getByRole('button', { name: /Withdraw approval request/i });
               if (await withdrawBtn.count()) {
                 await withdrawBtn.first().click();
-                await waitSettled(page, 600);
-                const reason = page.getByRole('dialog').locator('textarea, input').first();
-                if (await reason.count()) await setReactInput(reason, 'QA-TEST smoke withdraw');
-                await page.getByRole('dialog').getByRole('button', { name: /Withdraw request/i }).click();
-                await waitSettled(page, 2500);
+                await waitSettled(page, 800);
+                // AlertDialog may sit outside the opportunity sheet dialog
+                const confirmDlg = page.getByRole('alertdialog').or(page.getByText(/Withdraw approval request\?/i).locator('xpath=ancestor::*[@role="dialog" or @role="alertdialog"][1]'));
+                const reason = page.getByPlaceholder(/Why is this approval being withdrawn/i);
+                if (await reason.count()) await setReactInput(reason.first(), 'QA-TEST smoke withdraw');
+                const confirmWithdraw = page.getByRole('button', { name: /^Withdraw request$/i });
+                await confirmWithdraw.click({ timeout: 10000 });
+                await waitSettled(page, 3000);
                 body = await bodyText(page);
                 approvalOk = /withdrawn|Approval withdrawn/i.test(body);
                 approvalDetail = approvalOk ? 'request + withdraw completed' : 'withdraw clicked but status unclear';
