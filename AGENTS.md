@@ -38,6 +38,18 @@ Other CRM folders in the same workspace are **out of scope** unless Suryaa names
 
 ---
 
+## Development rules: proof before done
+
+Binding. Fuller text: [`docs/DEVELOPMENT_PROCESS.md`](docs/DEVELOPMENT_PROCESS.md). Feature inventory: [`docs/FEATURE_MAP.md`](docs/FEATURE_MAP.md).
+
+1. **Done means proven.** Do not report finished without: type-check + build green; screenshots of changed screens at **390 / 820 / 1440**; the exact signed-in flow clicked; SELECT-only DB checks for numbers/records touched. List evidence in the final report and PR body.
+2. **Use it like a real user.** Test in Zite sandbox/preview signed in as the CRM test account (`4vx5br79@mail.grokbot.com` — **never** put credentials in repo or chat). Only **`QA-TEST*`** data; delete afterwards. Keep [`docs/FEATURE_MAP.md`](docs/FEATURE_MAP.md) current with every feature change.
+3. **The builder does not grade itself.** Before asking Suryaa to publish, a **separate** reviewer (Tester bot or a fresh agent that did not write the code) checks the change against the feature map and the evidence. Note the result in the PR.
+4. **Human approval only for one-way actions.** Publishing, destructive schema changes, and writing live business data need Suryaa’s explicit yes. Reversible work (sandbox edits, commits, branches, PRs, QA-TEST data) proceeds without asking.
+5. **Repeated corrections become checks.** Same bug twice → add a deterministic smoke/unit check and record it in [`docs/DECISIONS.md`](docs/DECISIONS.md) or the changelog.
+
+---
+
 ## How to work with Zite
 
 1. `create_sandbox` on workspace `ae4eaae599e2c4f2`.
@@ -58,6 +70,8 @@ Other CRM folders in the same workspace are **out of scope** unless Suryaa names
 | [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Tables, fields, selects, link tables, RFQ ID format |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decision log (Aug–Dec) with status |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Beta → current live snapshot |
+| [`docs/DEVELOPMENT_PROCESS.md`](docs/DEVELOPMENT_PROCESS.md) | Proof-before-done process (full) |
+| [`docs/FEATURE_MAP.md`](docs/FEATURE_MAP.md) | User’s-eye pages / buttons / workflows → code + tables |
 | [`docs/REGRESSIONS.md`](docs/REGRESSIONS.md) | Known regressions, causes, lessons |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Open items by priority |
 | [`docs/TESTING.md`](docs/TESTING.md) | Smoke / parity / visual-diff suite |

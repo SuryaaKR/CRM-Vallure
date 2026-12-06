@@ -53,7 +53,8 @@ Snapshot/commit ids are recorded when known. Gaps say **reason not recorded** / 
 | --- | --- | --- |
 | `6654153` | `70cb7af` | Draft/preview while live stayed `6654035` |
 | Various (`6332364`, `6428246`, `6621603`, `6631592`, `6635458`, `6636259`, `6653098`, `6653176`, `6653878`, `6660042`, `6669995`, `6770826`, …) | various | Draft checkpoints — do not treat as live |
-| pending docs commit | this docs-only draft | Safety-net docs — **do not publish** unless approved |
+| 5 Dec 2026 docs tip | `5e097858…` (Zite) / PR #5 | Safety-net + folder-name docs — unpublished as deliverable |
+| **6 Dec 2026** | this tip | Proof-before-done + `FEATURE_MAP.md` — docs-only, **do not publish** |
 
 ## How to extend
 

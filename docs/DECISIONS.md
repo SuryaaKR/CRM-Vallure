@@ -48,7 +48,8 @@ Where a reason was not written down historically, status still records what ship
 | 5 Dec 2026 | Handover writes Opportunity Log (`Field Changed=Handover`) with name + Projects link | Users couldn’t see who handed over | **Accepted** — live snapshot **6772029** / commit **c2dd2557** |
 | 5 Dec 2026 | Backfill three historical handovers with Berlin time in New Value text | `Changed At` is write-time only | **Accepted** — three log rows written; idempotent |
 | 5 Dec 2026 | Do not publish from agents without explicit yes; preview shares DB | Pilot data is real | **Accepted** — standing rule |
-| 5 Dec 2026 | Regression safety net: smoke @ 390/820/1440, RELEASE_CHECKLIST, backup/rollback docs | Regressions too frequent | **Accepted** — this PR / docs commit |
+| 5 Dec 2026 | Regression safety net: smoke @ 390/820/1440, RELEASE_CHECKLIST, backup/rollback docs | Regressions too frequent | **Accepted** — merged PR #5 |
+| 6 Dec 2026 | Proof-before-done process + FEATURE_MAP; independent reviewer before publish | Agents reporting “done” without evidence / self-grading | **Accepted** — see `DEVELOPMENT_PROCESS.md` |
 
 ---
 
@@ -60,3 +61,4 @@ Where a reason was not written down historically, status still records what ship
 | No matchMedia/localStorage/window during render | React #418 hydration mismatches | **Accepted** |
 | QA-TEST only + delete after; signed-in tests | Preview shares live DB | **Accepted** |
 | Export DB before backfill/migration | Code rollback ≠ data rollback | **Accepted** |
+| Done = typecheck/build + 390/820/1440 screenshots + flow + SELECT checks; separate reviewer before publish | Proof and independent grade | **Accepted** |
