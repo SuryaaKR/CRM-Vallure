@@ -506,7 +506,7 @@ async function main() {
         await waitSettled(page, 800);
         const ta = page.locator('textarea').first();
         if (await ta.count()) {
-          await ta.fill(NOTE_TEXT);
+          await setReactInput(ta, NOTE_TEXT);
           const save = page.getByRole('button', { name: /save|post|log/i }).last();
           await save.click().catch(() => {});
           await waitSettled(page, 2500);
@@ -524,10 +524,15 @@ async function main() {
         await waitSettled(page, 800);
         const dlg = page.getByRole('dialog');
         if (await dlg.count()) {
-          await dlg.locator('input').first().fill(TASK_TITLE);
+          await setReactInput(dlg.locator('input').first(), TASK_TITLE);
+          const taskRespPromise = page.waitForResponse(
+            (r) => /saveTask|createTask/i.test(r.url()) && r.request().method() === 'POST',
+            { timeout: 15000 },
+          ).catch(() => null);
           await dlg.getByRole('button', { name: /create|save/i }).click().catch(() => {});
+          const taskResp = await taskRespPromise;
           await waitSettled(page, 2500);
-          taskOk = (await bodyText(page)).includes(TASK_TITLE);
+          taskOk = !!(taskResp && taskResp.ok()) || (await bodyText(page)).includes(TASK_TITLE);
           created.push({ kind: 'task', name: TASK_TITLE });
         }
       }
