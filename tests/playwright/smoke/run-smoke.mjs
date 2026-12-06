@@ -471,24 +471,21 @@ async function main() {
           await newQuote.click();
           await waitSettled(page, 3000);
           const quoteDlg = page.getByRole('dialog');
-          const unitPrice = quoteDlg.locator('input').filter({ hasNot: page.locator('[type="date"]') }).nth(4)
-            .or(quoteDlg.getByRole('textbox').filter({ hasText: '' }).first());
-          // Prefer the Unit Price column input near "Unit Price" header
-          const priceInputs = quoteDlg.locator('td input.h-8, td input');
-          if (await priceInputs.count()) {
-            // Qty then Unit Price typically — set last numeric-ish inputs
-            const count = await priceInputs.count();
-            for (let i = 0; i < count; i++) {
-              const ph = await priceInputs.nth(i).getAttribute('value').catch(() => '');
-              // Set unit price fields that look empty/zero
-              if (ph === '' || ph === '0') {
-                await setReactInput(priceInputs.nth(i), i % 2 === 0 ? '1' : '100000').catch(() => {});
-              }
+          // Line row inputs: part, description, qty, unit, unitPrice, discount, tax
+          const unitPriceHeader = quoteDlg.getByText(/^Unit Price$/i).first();
+          if (await unitPriceHeader.count()) await unitPriceHeader.scrollIntoViewIfNeeded().catch(() => {});
+          const firstRow = quoteDlg.locator('table tbody tr').first();
+          if (await firstRow.count()) {
+            const rowInputs = firstRow.locator('input:not([type="date"]):not([type="checkbox"])');
+            const n = await rowInputs.count();
+            if (n >= 5) {
+              await setReactInput(rowInputs.nth(2), '1'); // Qty
+              await setReactInput(rowInputs.nth(4), '100000'); // Unit Price
             }
           }
           const saveQuote = quoteDlg.getByRole('button', { name: /^Save$|Save quotation/i }).first();
           if (await saveQuote.count()) await saveQuote.click();
-          await waitSettled(page, 2500);
+          await waitSettled(page, 3000);
           await page.keyboard.press('Escape').catch(() => {});
           await waitSettled(page, 800);
         }
@@ -538,25 +535,36 @@ async function main() {
           const opt = page.getByRole('option').first();
           if (await opt.count()) await opt.click();
         }
-        const submit = page.getByTestId('approval-submit').or(page.getByRole('button', { name: /^Submit for approval$/i }));
-        if (!(await submit.count()) || (await submit.first().isDisabled())) {
-          approvalDetail = 'Submit for approval missing/disabled after quote+costing+Quote Prepared';
+        // Gate: quote value must be > 0 on Overview before submit
+        body = await bodyText(page);
+        if (/Quote value[\s\S]{0,40}₹0\b|\(0 INR\)/i.test(body)) {
+          approvalDetail = 'quotation total still ₹0 after save — cannot submit';
         } else {
-          await submit.first().click();
-          await waitSettled(page, 3500);
-          const withdrawBtn = page.getByRole('button', { name: /Withdraw approval request/i });
-          if (await withdrawBtn.count()) {
-            await withdrawBtn.first().click();
-            await waitSettled(page, 600);
-            const reason = page.getByRole('dialog').locator('textarea, input').first();
-            if (await reason.count()) await setReactInput(reason, 'QA-TEST smoke withdraw');
-            await page.getByRole('dialog').getByRole('button', { name: /Withdraw request/i }).click();
-            await waitSettled(page, 2500);
-            body = await bodyText(page);
-            approvalOk = /withdrawn|Approval withdrawn|Not Submitted|withdraw/i.test(body);
-            approvalDetail = approvalOk ? 'request + withdraw completed' : 'withdraw clicked but status unclear';
+          const submit = page.getByTestId('approval-submit').or(page.getByRole('button', { name: /^Submit for approval$/i }));
+          if (!(await submit.count()) || (await submit.first().isDisabled())) {
+            approvalDetail = 'Submit for approval missing/disabled after quote+costing+Quote Prepared';
           } else {
-            approvalDetail = 'submitted but Withdraw control not shown';
+            await submit.first().click();
+            await waitSettled(page, 3500);
+            body = await bodyText(page);
+            if (/must be greater than 0|Failed to submit/i.test(body)) {
+              approvalDetail = 'submit rejected (quote total/gate)';
+            } else {
+              const withdrawBtn = page.getByRole('button', { name: /Withdraw approval request/i });
+              if (await withdrawBtn.count()) {
+                await withdrawBtn.first().click();
+                await waitSettled(page, 600);
+                const reason = page.getByRole('dialog').locator('textarea, input').first();
+                if (await reason.count()) await setReactInput(reason, 'QA-TEST smoke withdraw');
+                await page.getByRole('dialog').getByRole('button', { name: /Withdraw request/i }).click();
+                await waitSettled(page, 2500);
+                body = await bodyText(page);
+                approvalOk = /withdrawn|Approval withdrawn/i.test(body);
+                approvalDetail = approvalOk ? 'request + withdraw completed' : 'withdraw clicked but status unclear';
+              } else {
+                approvalDetail = 'submit clicked but Withdraw control not shown (pending state missing)';
+              }
+            }
           }
         }
         await shot(page, 'desktop_approval');
