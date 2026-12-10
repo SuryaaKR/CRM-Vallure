@@ -8,7 +8,7 @@ User’s-eye inventory of pages, chrome, dialogs, and workflows. **Update this f
 | Desktop pages | `src/pages/*` |
 | Phone screens | `src/mobile/screens/*` (`pickScreen` swaps at `<768`) |
 | Shell / nav | `src/components/Layout.tsx` (`NAV_GROUPS`) · phone uses same menu (`src/mobile/nav.ts`) |
-| Draft date | 6 Dec 2026 (from current source; not a live UI audit) |
+| Draft date | 10 Dec 2026 (checked against current `vallure-crm-v0-3-copy` source) |
 
 Tables are CRM base `ae4eaae599e2c4f2` unless noted. **R** = read, **W** = write.
 
@@ -92,6 +92,8 @@ Tables are CRM base `ae4eaae599e2c4f2` unless noted. **R** = read, **W** = write
 | Phone | `mobile/screens/OpportunityRecord.tsx` |
 | Tabs | Overview · **Activity & tasks** · **Documents** · **Quotations** · **Approvals** |
 | Buttons / dialogs | Edit (`EditOpportunityDrawer`), **Rename**, stage change, **Log Activity**, **Add task**, comments (`CommentComposer`), watchers, **Submit for approval** / **Withdraw**, quotation create/revise/PDF (`QuotationFormDialog`, `QuotationsTab`), document upload/archive (`DocumentsTab`), SharePoint folder (`OpportunityFolderButton`), **Hand over to Projects** (multi-step dialog) |
+| Quotation dialog | `QuotationFormDialog` + `QuotationDetailsFields`. Tax display: Itemised GST (default), GST applicable, GST not applicable. Line part number and label stay on that line (`quote-line-${id}-part`). Totals from `quotationTotals` / `presentQuotationTotals`. PDF via `generateQuotationPdf` prints `INR`, not ₹ |
+| Approval bar | `PendingApprovalBar` (`data-testid="pending-approval-bar"`). Approve / Reject only when `canDecide`. Phone passes `sticky`, which fixes the bar over the call button. Requester cannot approve their own submission (`decideQuoteApproval`) |
 | Data | `getOpportunityDetail`, `saveOpportunity`, `validateStageTransition`, `logOpportunityChange`, `logActivity`, `saveTask`, comments APIs, `startDocumentUpload` / `completeDocumentUpload`, quotation APIs, `submitQuoteForApproval` / `decideQuoteApproval` / `withdrawApproval`, `handoverOpportunity` → Opportunities, Opportunity Log, Activities, Tasks, Comments, Documents, Quotations, Quotation Items, Quote Approvals, Approval Authorities, Notifications; Projects base + SharePoint on handover (**R/W**) |
 
 ### Approvals — `/approvals`
