@@ -3,16 +3,16 @@
 **Read this first.** Applies to every agent or developer touching Vallure CRM.
 
 > **Folder name is misleading — do not rename it.**  
-> `apps/vallure-crm-v0-3-copy` is the **live production** app **Vallure CRM v0.4.1** (app id **`9hmamrpcma`**) in workspace **CRM Pilot** (`ae4eaae599e2c4f2`). Zite and the `SuryaaKR/crm-pilot` two-way GitHub sync locate the app by that folder path. **Never rename or move this folder.**  
-> `apps/vallure-crm-v0-3` → app id **`txwvpsed2h`** is the old **Vallure CRM v0.3** — do **not** build on it.  
-> Confirm the app id from `zite.config.json`, never from the directory name alone.
+> `apps/vallure-crm-v0-3-copy` is the **live production** app **Vallure CRM v0.4.1** (app id **`9hmamrpcma`**) in workspace **Vallure Sales** (`ae4eaae599e2c4f2`; older notes say CRM Pilot). Zite and the `SuryaaKR/crm-pilot` two-way GitHub sync locate the app by that folder path. **Never rename or move this folder.** 
+> Do **not** build on `apps/vallure-crm-v0-3` (`txwvpsed2h`), `apps/vallure-crm-v0-4` (`39jzfr8vyg`), or `apps/vallure-crm-v0-4-2` (`hvsv9jxbzy`). 
+> Confirm the app id from `zite.config.json`, never from the directory name alone. Onboarding: [`docs/START_HERE.md`](docs/START_HERE.md). All Vallure apps: [`docs/VALLURE_APPS_INDEX.md`](docs/VALLURE_APPS_INDEX.md).
 
 | | |
 | --- | --- |
 | **Live app** | `9hmamrpcma` (“Vallure CRM v0.4.1”) → `https://9hmamrpcma.zite.so` |
-| **Workspace / base** | CRM Pilot · `ae4eaae599e2c4f2` |
+| **Workspace / base** | Vallure Sales · `ae4eaae599e2c4f2` |
 | **App folder (source of truth)** | `apps/vallure-crm-v0-3-copy` — **do not rename** |
-| **Old app (out of scope)** | `apps/vallure-crm-v0-3` → `txwvpsed2h` (“Vallure CRM v0.3”) |
+| **Old apps (out of scope)** | `vallure-crm-v0-3` → `txwvpsed2h`; `vallure-crm-v0-4` → `39jzfr8vyg`; `vallure-crm-v0-4-2` → `hvsv9jxbzy` |
 | **Projects base** | `c5b32f890dfebc3f` (Projects API; key is a workspace secret) |
 | **GitHub — app code mirror** | `SuryaaKR/crm-pilot` — two-way synced with the Zite CRM Pilot workspace |
 | **GitHub — this agent / PRs / docs** | `SuryaaKR/CRM-Vallure` — Playwright safety net + agent docs (not the Zite runtime) |
@@ -66,7 +66,11 @@ Binding. Fuller text: [`docs/DEVELOPMENT_PROCESS.md`](docs/DEVELOPMENT_PROCESS.m
 
 | Doc | Purpose |
 | --- | --- |
+| [`docs/START_HERE.md`](docs/START_HERE.md) | What the app is, who signs in, build / verify / publish |
+| [`docs/VALLURE_APPS_INDEX.md`](docs/VALLURE_APPS_INDEX.md) | CRM, Projects, Desk, Portal — ids and how they connect |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | App structure, layouts, server functions, SharePoint, polling, handover, auth |
+| [`docs/GOTCHAS.md`](docs/GOTCHAS.md) | Tax fraction, GST modes, line identity, PDF `INR`, folder names |
+| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | RFQ, quotation revision, approval authority, gate pass, on duty |
 | [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Tables, fields, selects, link tables, RFQ ID format |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decision log (Aug–Dec) with status |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Beta → current live snapshot |

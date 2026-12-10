@@ -7,11 +7,14 @@ Signed-in Playwright tests against app **`9hmamrpcma`** (base **`ae4eaae599e2c4f
 ```bash
 set -a && source /cursor/stores/self/secrets/zite-crm-test-login.env && set +a
 npm install
-npm run zite:login   # refresh storageState
-npm run smoke        # full critical-path suite @ 390 / 820 / 1440
-npm run parity       # field-parity heuristics for rewritten screens
-npm run visual-diff  # live vs draft screenshots for untouched views
+npm run zite:login          # refresh storageState
+npm run smoke:published     # read-only published app @ 390 and 1440
+npm run smoke               # fuller suite @ 390 / 820 / 1440 (creates QA-TEST rows, then deletes them)
+npm run parity              # field-parity heuristics for rewritten screens
+npm run visual-diff         # live vs draft screenshots for untouched views
 ```
+
+Quote regression tests are not in this repo. They live next to the app and run with `node --test` in the Zite sandbox. Command and what they lock: [`DEVELOPMENT_PROCESS.md`](./DEVELOPMENT_PROCESS.md) section 6.
 
 Reports land under `/opt/cursor/artifacts/smoke-suite/` (override with `SMOKE_OUT`).
 
@@ -19,6 +22,7 @@ Reports land under `/opt/cursor/artifacts/smoke-suite/` (override with `SMOKE_OU
 
 | Area | Notes |
 | --- | --- |
+| Published read-only (`smoke:published`) | Dashboard, pipeline search, documents tab, quotations surface, approval bar. 390 and 1440. No writes. Approval bar is `QUARANTINE` when this account has nothing pending to decide |
 | Sign-in + dashboard | Includes pipeline chart / totals presence |
 | Pipeline | Search + filters |
 | Opportunity 360 | Open existing + QA-TEST create |

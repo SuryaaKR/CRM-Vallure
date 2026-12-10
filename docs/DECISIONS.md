@@ -50,6 +50,7 @@ Where a reason was not written down historically, status still records what ship
 | 5 Dec 2026 | Do not publish from agents without explicit yes; preview shares DB | Pilot data is real | **Accepted** — standing rule |
 | 5 Dec 2026 | Regression safety net: smoke @ 390/820/1440, RELEASE_CHECKLIST, backup/rollback docs | Regressions too frequent | **Accepted** — merged PR #5 |
 | 6 Dec 2026 | Proof-before-done process + FEATURE_MAP; independent reviewer before publish | Agents reporting “done” without evidence / self-grading | **Accepted** — see `DEVELOPMENT_PROCESS.md` |
+| 10 Dec 2026 | Onboarding pack (`START_HERE`, `GOTCHAS`, `GLOSSARY`, `VALLURE_APPS_INDEX`) plus quote regression tests and a read-only published smoke at 390 and 1440 | Future agents were onboarding from stale notes and repeat quote bugs had no single gate | **Accepted** — docs and tests only; nothing published |
 
 ---
 

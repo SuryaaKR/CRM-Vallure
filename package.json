@@ -5,6 +5,7 @@
   "scripts": {
     "zite:login": "node tests/playwright/zite-login.mjs",
     "smoke": "node tests/playwright/smoke/run-smoke.mjs",
+    "smoke:published": "node tests/playwright/smoke/run-published-readonly.mjs",
     "parity": "node tests/playwright/smoke/run-parity.mjs",
     "visual-diff": "node tests/playwright/smoke/run-visual-diff.mjs",
     "backup:save": "node scripts/save-backup-local.mjs"
