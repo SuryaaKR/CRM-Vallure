@@ -1,15 +1,15 @@
 # Architecture — Vallure CRM (`9hmamrpcma`)
 
-**Folder note:** `apps/vallure-crm-v0-3-copy` is the live production app **Vallure CRM v0.4.1** (`9hmamrpcma`) in workspace **CRM Pilot** (`ae4eaae599e2c4f2`). Do **not** rename or move it (Zite + `SuryaaKR/crm-pilot` two-way sync key off that path). `apps/vallure-crm-v0-3` / `txwvpsed2h` is old **v0.3** — do not build on it. App-code mirror: `SuryaaKR/crm-pilot`. Agent PRs/docs: `SuryaaKR/CRM-Vallure`.
+**Folder note:** `apps/vallure-crm-v0-3-copy` is the live production app **Vallure CRM v0.4.1** (`9hmamrpcma`) in workspace **Vallure Sales** (`ae4eaae599e2c4f2`; older notes say CRM Pilot). Do **not** rename or move it (Zite + `SuryaaKR/crm-pilot` two-way sync key off that path). Do not build on `apps/vallure-crm-v0-3` (`txwvpsed2h`), `apps/vallure-crm-v0-4` (`39jzfr8vyg`), or `apps/vallure-crm-v0-4-2` (`hvsv9jxbzy`). App-code mirror: `SuryaaKR/crm-pilot`. Agent PRs/docs: `SuryaaKR/CRM-Vallure`. All apps: [`VALLURE_APPS_INDEX.md`](./VALLURE_APPS_INDEX.md).
 
 ## External IDs
 
 | Resource | ID |
 | --- | --- |
 | Zite app (CRM) | `9hmamrpcma` (“Vallure CRM v0.4.1”) |
-| CRM workspace / database base | CRM Pilot · `ae4eaae599e2c4f2` |
+| CRM workspace / database base | Vallure Sales · `ae4eaae599e2c4f2` |
 | App source folder | `apps/vallure-crm-v0-3-copy` (**do not rename**) |
-| Old CRM app (do not build on) | `apps/vallure-crm-v0-3` → `txwvpsed2h` (“Vallure CRM v0.3”) |
+| Other CRM folders (do not build on) | `vallure-crm-v0-3` → `txwvpsed2h`; `vallure-crm-v0-4` → `39jzfr8vyg`; `vallure-crm-v0-4-2` → `hvsv9jxbzy` |
 | Live URL | `https://9hmamrpcma.zite.so` |
 | GitHub app-code mirror | `SuryaaKR/crm-pilot` (two-way with Zite workspace) |
 | GitHub agent tools / docs | `SuryaaKR/CRM-Vallure` |
@@ -117,6 +117,20 @@ Max file size and drive ids: `sharePointConfig.ts`. Handover **copies** eligible
 - Creates/updates Projects row; copies files; sets CRM `Handover Status`, requester, timestamp, `Project URL`.
 - Writes **Opportunity Log** `Field Changed = Handover` (name resolved via auth users on read).
 - Never run a real handover from QA unless Suryaa asks; smoke tests assert log UI on **existing** handed-over cards.
+
+---
+
+## Quotations (money, tax, PDF)
+
+Commercial arithmetic is `src/lib/quotationTotals.ts`, shared by the form, `quotationService`, the PDF, and approval value checks.
+
+- Line **Tax %** is stored on Quotation Items.`tax` as a fraction (`0.18` = 18%). `lineTaxInput` prefers `tax` over the editor’s 0–100 `taxPercent`.
+- `presentQuotationTotals` applies Document Details `taxMode`: `itemised` (default), `applicable` (tax 0, grand total = subtotal, words from that subtotal), `not_applicable` (tax 0, grand total = taxable + rounding).
+- `taxComponents` / `taxLabel` / `notes` live in the Document Details JSON. PDF tax rows come from `quotationTaxRows` (typed shares of the taxable amount). CGST/SGST is not inferred.
+- `pdfMoney` prints `INR 20,000.00`, never the rupee sign.
+- `quotationItemRecords` keeps each line’s own `partNumber` and `itemLabel`.
+
+Tables: **Quotations**, **Quotation Items**, **Quotation Templates**, **Quote Approvals**, **Approval Authorities**.
 
 ---
 

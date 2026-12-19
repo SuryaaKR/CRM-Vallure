@@ -59,6 +59,30 @@ Pass criteria:
 - [ ] No unexplained layout/regressed chrome outside the intended surface.
 - [ ] Failures are either fixed or explicitly accepted by Suryaa before publish.
 
+### 3b. Deterministic quote regressions (no network)
+
+In the CRM Zite sandbox:
+
+```bash
+node --test \
+  apps/vallure-crm-v0-3-copy/tests/quotationRegressions.test.mjs \
+  apps/vallure-crm-v0-3-copy/tests/quotationTotals.test.mjs \
+  apps/vallure-crm-v0-3-copy/tests/quotationTaxSplit.test.mjs \
+  apps/vallure-crm-v0-3-copy/tests/quotationPdfText.test.mjs
+```
+
+- [ ] Exit code 0. Covers stored `tax` fraction, CGST/SGST split, GST applicable (tax 0, grand total = subtotal, words from subtotal), and per-line part number / label.
+
+### 3c. Published read-only smoke (390 and 1440)
+
+```bash
+set -a && source /cursor/stores/self/secrets/zite-crm-test-login.env && set +a
+npm run smoke:published
+```
+
+- [ ] Report shows **0 FAIL**.
+- [ ] Any `QUARANTINE` line is copied into the PR with its reason (the approval bar stays quarantined until a pending quotation is already assigned to the test account — do not create one just to satisfy the check).
+
 ### 4. Full smoke suite (draft/preview)
 
 ```bash
@@ -89,6 +113,8 @@ Only when steps 1–4 are green:
 | Gate | Command |
 | --- | --- |
 | Login / storageState | `npm run zite:login` |
+| Quote regressions | Zite sandbox `node --test` (see §3b) |
+| Published read-only smoke | `npm run smoke:published` |
 | Full smoke | `npm run smoke` |
 | Field parity | `npm run parity` |
 | Visual diff | `npm run visual-diff` |

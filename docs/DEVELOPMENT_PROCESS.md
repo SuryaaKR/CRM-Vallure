@@ -63,6 +63,59 @@ If the same bug or correction appears **twice**:
 
 ---
 
+## 6. Regression gate (required before publish)
+
+These checks lock bugs that already came back once. They do not replace the signed-in flow in section 2. A failure is a regression: do not publish, and do not weaken the assertion to go green.
+
+### Quote arithmetic (no network)
+
+Run inside the Zite sandbox for workspace `ae4eaae599e2c4f2`, from the workspace root. The tests import the live helpers with esbuild (`tests/helpers/loadAppCode.mjs`). They do not call the database.
+
+```bash
+node --test \
+  apps/vallure-crm-v0-3-copy/tests/quotationRegressions.test.mjs \
+  apps/vallure-crm-v0-3-copy/tests/quotationTotals.test.mjs \
+  apps/vallure-crm-v0-3-copy/tests/quotationTaxSplit.test.mjs \
+  apps/vallure-crm-v0-3-copy/tests/quotationPdfText.test.mjs
+```
+
+Covers: line tax from the stored `tax` fraction (not `taxPercent` when both are set); CGST/SGST rows from `quotationTaxRows`; GST applicable → tax 0 and grand total = subtotal, with amount-in-words from that subtotal; each line keeps its own part number and label.
+
+### Published smoke, read-only, 390 and 1440
+
+From this repo (`SuryaaKR/CRM-Vallure`), signed in as CRM Test Agent. Hits `https://9hmamrpcma.zite.so` only. Does not create rows. A `QUARANTINE` line is not a pass: it means the check could not be exercised without a write (today: the approval bar, because this account is not sitting on a pending quotation). Report it. Do not turn it into a silent skip.
+
+```bash
+set -a && source /cursor/stores/self/secrets/zite-crm-test-login.env && set +a
+npm install
+npm run smoke:published
+```
+
+Dashboard, pipeline search, opportunity documents, quotation surface (PDF preview is **not** generated, because generate writes), approval bar when the account can decide.
+
+The older `npm run smoke` suite still creates `QA-TEST*` rows and must delete them. It is the broader gate in [`RELEASE_CHECKLIST.md`](./RELEASE_CHECKLIST.md). Any FAIL there is a real bug.
+
+### Other Vallure apps
+
+Projects offline checks (sandbox `c5b32f890dfebc3f`):
+
+```bash
+node apps/vallure-projects-v-0-3/qa/pm-regression.mjs
+node apps/vallure-projects-v-0-3/qa/gantt-hierarchy-regression.mjs
+node apps/vallure-projects-v-0-3/qa/gantt-markers-regression.mjs
+node apps/vallure-projects-v-0-3/qa/simulation-findings-regression.mjs
+```
+
+Desk (sandbox `be5bc5d4db3b6674`):
+
+```bash
+node --test apps/vallure-desk/qa/desk-regressions.test.mjs
+```
+
+IST formatting, Security excluded from approver roles, and the “can’t approve your own request” guard.
+
+---
+
 ## Related
 
 - [`FEATURE_MAP.md`](./FEATURE_MAP.md) — UI inventory

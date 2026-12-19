@@ -28,18 +28,19 @@ export function createReport(outDir) {
   }
 
   function record(entry) {
+    const status = entry.status || (entry.ok ? 'PASS' : 'FAIL');
     const row = {
       id: entry.id,
       name: entry.name,
       viewport: entry.viewport || 'n/a',
-      status: entry.ok ? 'PASS' : 'FAIL',
-      ok: !!entry.ok,
+      status,
+      ok: status === 'PASS',
       detail: scrub(entry.detail || '').slice(0, 400),
       screenshot: entry.screenshot || null,
       at: new Date().toISOString(),
     };
     report.results.push(row);
-    const mark = row.ok ? 'PASS' : 'FAIL';
+    const mark = row.status;
     console.log(`[${mark}] ${row.id} (${row.viewport}) ${row.name}${row.ok ? '' : ' — ' + row.detail}`);
     return row;
   }
@@ -73,8 +74,10 @@ export function toMarkdown(report) {
     const detail = String(r.detail || '').replace(/\|/g, '\\|').slice(0, 120);
     lines.push(`| ${r.status} | ${r.id} | ${r.viewport} | ${r.name} | ${detail} |`);
   }
-  const failed = report.results.filter((r) => !r.ok);
-  lines.push('', `**Totals:** ${report.results.length - failed.length} passed / ${failed.length} failed / ${report.results.length} total`);
+  const failed = report.results.filter((r) => r.status === 'FAIL');
+  const quarantined = report.results.filter((r) => r.status === 'QUARANTINE');
+  const passed = report.results.filter((r) => r.status === 'PASS');
+  lines.push('', `**Totals:** ${passed.length} passed / ${failed.length} failed / ${quarantined.length} quarantined / ${report.results.length} total`);
   if (failed.length) {
     lines.push('', '## Failures (do not fix in the smoke PR — list as bugs)', '');
     for (const f of failed) {

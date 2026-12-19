@@ -17,6 +17,9 @@ Each entry: **symptom → cause → lesson**. Prefer prevention via shared helpe
 | 5 Dec 2026 | Handover invisible on opportunity card | `handoverOpportunity` updated opp fields but wrote **no Opportunity Log** | Log every meaningful state change users need to audit; backfill carefully with Berlin time in text when `Changed At` ≠ event time |
 | Ongoing | Phone screens drift from desktop rules | Logic copied into `mobile/` instead of shared `lib/` | **One helper per behaviour** across phone/tablet/desktop |
 | Ongoing | Preview testing corrupted mental model of “safe writes” | Preview and live share one DB | QA-TEST only + delete; never assume draft is isolated |
+| Dec 2026 | Quote tax used the editor percent instead of the stored fraction, or GST-applicable mode still added tax | `tax` is 0.18; `presentQuotationTotals('applicable')` zeros tax and sets grand total to the subtotal | `tests/quotationRegressions.test.mjs` |
+| Dec 2026 | Editing one quote line overwrote another line’s part number | Row updates keyed poorly, and labels were filled from a neighbour’s part number | `quotationItemRecords` keeps each line’s own part number and label; same test file |
+| Dec 2026 | PDF showed a missing glyph for ₹ | Standard PDF font has no rupee sign | `pdfMoney` prints `INR`; `tests/quotationPdfText.test.mjs` |
 
 ## Prevention map
 
