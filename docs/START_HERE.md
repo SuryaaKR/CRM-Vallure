@@ -42,3 +42,5 @@ Preview writes the same database as live. `QA-TEST*` rows only, then delete them
 | [`GLOSSARY.md`](./GLOSSARY.md) | RFQ, revision, approval authority, handover |
 | [`DEVELOPMENT_PROCESS.md`](./DEVELOPMENT_PROCESS.md) | Proof before done, and how to run the checks |
 | [`DECISIONS.md`](./DECISIONS.md) | Why the product is shaped this way |
+| [`BACKLOG.md`](./BACKLOG.md) | Open features, improvements, and bugs |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Dated log of shipped changes and releases |

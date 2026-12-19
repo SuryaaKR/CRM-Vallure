@@ -2,6 +2,20 @@
 
 Snapshot/commit ids are recorded when known. Gaps say **reason not recorded** / **id not recorded**. Times are Europe/Berlin unless noted.
 
+## December 2026 (newest first)
+
+| Date | Live snapshot / commit | Change |
+| --- | --- | --- |
+| 2026-12-19 | `7478011` (commit `3f1a9f9`) | Switched CRM Projects links and handover URLs to `https://projects.valluregroup.com`. The rewriter maps `edwauzm53d.zite.so`, `8xahmasxxj.zite.so`, and `snapaewdvp.zite.so` across logs, notes, activities, and comments. Updated all 8 stored CRM DB links (4 **Opportunities**, 4 **Opportunity Log**). |
+| 2026-12-19 | `7477634` (commit `165cc60`) | Added backend payload rewriting for legacy Zite Projects URLs in `getOpportunityDetail`, activities, and comments. |
+| 2026-12-19 | `7477263` (commits `f18e80d`, `2dd135b`) | Team KPIs, Reports, Account totals, and Dashboard recent deals now compute INR values dynamically instead of summing stale stored **Value In INR** (Team open pipeline ₹17.91 Cr → ₹20.73 Cr). Fixed mobile left navigation drawer scrolling (`h-dvh` flex column with `overflow-y-auto` and safe-area padding). Moved the handover Projects base URL off retired `edwauzm53d.zite.so`. |
+| 2026-12-19 | `7477106` (commit `ffb854d`) | Fixed the open pipeline total when stored **Value In INR** had a stale FX rate of 1 (e.g. USD deal `P1430`): open pipeline ₹17.91 Cr → ₹20.73 Cr, weighted ₹7.94 Cr → ₹8.50 Cr, Lost ₹1.11 Cr → ₹1.19 Cr. |
+| 2026-12-14 | `7205110` (commit `5881c70`) | Fixed tablet/iPad quotation PDF preview not showing page 2: touch screens render stacked `pdfjs-dist` canvases plus an **Open PDF** link; desktop keeps the iframe. |
+| 2026-12-14 | `7203322` (commit `2740807`) | Quotation PDF `amountInWords` now keeps exact cents (USD) / paise (INR) instead of rounding; duplicate or blank Delivery & Packing wording is omitted. |
+| 2026-12-10 – 2026-12-11 | `7060443`, `7069300` | Added the mobile approval shortcut (Approve/Reject bar pinned on opportunity and quote review screens) and fixed the `+` button issue. |
+| 2026-12-10 | docs: Zite `50d5d1c`, GitHub PR #8 | Onboarding docs and CRM regression checks committed (docs and tests only). PR #8 merged into `main` on 2026-12-19. |
+| 2026-12-08 | published | Added per-quote tax option for domestic sales ("GST applicable" mode where total equals subtotal alongside itemised CGST/SGST). |
+
 ## 2025 — early product line
 
 | Version | Approx date | Notes |
