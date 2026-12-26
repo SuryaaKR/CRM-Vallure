@@ -30,7 +30,7 @@ Zite hosts (`*.zite.so`) remain valid fallbacks. Never print secret **values** �
 | `ZITE_SCM_HANDOFF_TOKEN` / `ZITE_SCM_HANDOFF_WEBHOOK_URL` | Projects env | SCM Make-or-Buy handoff fails (Projects → SCM only). |
 | Hardcoded Projects table ids | CRM `handoverOpportunity.functions.ts` `PROJECTS_CONFIG` | `baseId` `c5b32f890dfebc3f`, Projects table `tnSj1Chj9vf`, Project Documents `tksAxs8Pn3z`. Wrong ids → create/list 404. |
 | Hardcoded CRM table ids | Projects `crmAccounts.ts` / `zite.config.json` `crmApi` | Accounts `tcoa2BVrUKX`, Opportunities `tikT1BSaxsm`, base `ae4eaae599e2c4f2`, appId `9hmamrpcma`. |
-| `Source CRM App` = `9hmamrpcma` | CRM handover create/lookup | Idempotent find-or-create keys on opportunity UUID + this app id. A new CRM app id without updating this constant creates **duplicate** Projects rows. |
+| `Source CRM App` = `9hmamrpcma` (`CRM_APP_ID`) | CRM `handoverOpportunity.functions.ts` | Lookup for an existing Projects row filters on **`Source Opportunity UUID` + `Source CRM App`**, and only runs when the opportunity has **no** `projectRecordId` yet. Changing `CRM_APP_ID` to a new app id makes that lookup **miss** older Projects rows stamped with the previous app id → **duplicate** Projects rows on incomplete handovers / retries. Completed handovers that already stored `projectRecordId` skip the lookup and stay safe. **Mitigations:** change the lookup to match by `Source Opportunity UUID` alone (or accept a legacy app-id allowlist), **or** backfill `Source CRM App` on existing Projects rows first (backup + Suryaa’s explicit yes). Also update Projects `crmApi.appId` / docs / Playwright hosts. |
 | Project URL host | CRM `src/lib/projectFolderNaming.ts` `PROJECTS_BASE_URL` | Live CRM writes `https://projects.valluregroup.com/project/:id`. Display rewriter maps legacy `edwauzm53d` / `8xahmasxxj` / `snapaewdvp` `.zite.so` hosts. |
 | CRM opportunity deep link | **Both** apps: `buildCrmOpportunityUrl` | Still hardcodes `https://9hmamrpcma.zite.so/pipeline?opportunityId=…` (not `crm.valluregroup.com`). Project Summary.txt and reverse links stay on the Zite host until updated. |
 | Projects self-link helper | Projects `buildProjectsV02Url` | Still hardcodes `https://snapaewdvp.zite.so/project/:id` — **lags** CRM’s permanent domain. Cutover of Projects must update this (and CRM already expects the custom domain). |
@@ -53,7 +53,9 @@ Zite hosts (`*.zite.so`) remain valid fallbacks. Never print secret **values** �
    - Connect OneDrive/SharePoint (`onedrive-vallure-crm` equivalent) so `ZITE_ONEDRIVE_ACCESS_TOKEN` exists at runtime.
    - Confirm email + Teams integrations if those flows are in scope.
 4. Keep `projectsApi` (or `PROJECTS_CONFIG` in `handoverOpportunity.functions.ts`) aimed at Operations base `c5b32f890dfebc3f` / table `tnSj1Chj9vf` unless schema moves.
-5. If the **CRM app id changes**, update every hardcode of `9hmamrpcma` / `CRM_APP_ID` / `buildCrmOpportunityUrl` / Playwright `LIVE_APP` / docs. Then update Projects `crmApi.appId` and `CRM_SOURCE.appId`.
+5. If the **CRM app id changes**:
+   - Update hardcodes of `9hmamrpcma` / `CRM_APP_ID` / `buildCrmOpportunityUrl` / Playwright `LIVE_APP` / docs, and Projects `crmApi.appId` / `CRM_SOURCE.appId`.
+   - **Handover idempotency:** live lookup is `Source Opportunity UUID` + `Source CRM App`, and only when `projectRecordId` is empty. A new `CRM_APP_ID` will miss rows stamped with the old app id and can create **duplicates** on incomplete/retry handovers. Before publishing a new CRM app id, either (a) change the lookup to key on opportunity UUID alone (or allow legacy app ids), or (b) backfill `Source CRM App` on existing Projects rows (backup first; Suryaa must approve the write). Completed handovers with `projectRecordId` already set are unaffected.
 6. Develop with `check_app` → `commit` (unpublished). Never `publish_app` without the gate + Suryaa yes.
 7. Use only `QA-TEST*` writes; delete afterwards. Preview shares the live DB.
 
@@ -107,7 +109,7 @@ CRM create payload fields (display names on Projects table `tnSj1Chj9vf`):
 
 `Project Name`, `Customer`, `Source Opportunity Ref` (RFQ), `Source Opportunity UUID`, `Source CRM App`, `PO Number`, `PO Date`, `Budget INR`, `Scope`, `Target Completion`, `Notes`, `Missing Information`, `Status`=`Backlog`, `Acceptance Status`=`Pending`, later `Documents Link`.
 
-Lookup filter for idempotency: `Source Opportunity UUID` + `Source CRM App`.
+Lookup for idempotency (only when CRM `projectRecordId` is empty): filter Projects rows by `Source Opportunity UUID` **and** `Source CRM App`. Reusing an opportunity UUID with a **different** `Source CRM App` value does not find the old row — it creates another. Prefer UUID-only (or legacy-app allowlist) lookup, or backfill `Source CRM App`, before changing the live CRM app id.
 
 CRM opportunity fields written: `handoverStatus`, `projectRecordId`, `projectUrl`, `handoverRequester`, `handoverTimestamp`, destination folder URL, Opportunity Log `Field Changed = Handover`.
 
@@ -133,6 +135,7 @@ Secrets / integrations
 IDs & hosts
 [ ] zite.config.json id matches published app
 [ ] CRM_APP_ID / Source CRM App matches live CRM app id
+[ ] If CRM app id changed: handover lookup mitigated (UUID-only / legacy allowlist) OR Source CRM App backfilled (backup + Suryaa yes) — else incomplete retries can duplicate Projects rows
 [ ] projectsApi / PROJECTS_CONFIG baseId + table ids correct
 [ ] crmApi / CRM_SOURCE baseId + Accounts table id correct
 [ ] New handover Project URL uses https://projects.valluregroup.com/project/:id
@@ -153,7 +156,7 @@ Verification
 
 Rollback
 [ ] Know previous published snapshot id
-[ ] Domain can be pointed back / previous app kept unpublished-but-reachable if needed
+[ ] Keep the previous live app published until the new app passes sign-off; only then move the custom domain / tell users to switch
 
 Suryaa publish approval: [ ] yes  date/time: _______________
 Publisher: _______________

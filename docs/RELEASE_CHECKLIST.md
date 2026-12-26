@@ -17,8 +17,8 @@ npm run test:cutover-contract   # optional overrides: CRM_URL, PROJECTS_URL
 ```
 
 - [ ] `test:preflight` exit 0 (required docs, Keep Docs Current links, no stale edwauzm53d “still writes” claims, no secret-shaped commits).
-- [ ] `test:contracts` exit 0 (Project URL rewriter + env name contracts).
-- [ ] `test:cutover-contract` exit 0 when domains/apps are in scope (auth-gated CRM + Projects hosts; retired hosts not preferred).
+- [ ] `test:contracts` exit 0 — offline checks of **local** documented URL/env helpers in this repo (not a live Zite import; update helpers when app code changes).
+- [ ] `test:cutover-contract` exit 0 when domains/apps are in scope (active CRM/Projects hosts auth-gated; 403 on an active host is a FAIL; retired hosts blocked).
 - [ ] If env vars, domains, app ids, or handover fields changed: [`NEW_APP_CUTOVER.md`](./NEW_APP_CUTOVER.md) + `KNOWN_WIRING.json` updated in the same change set.
 
 ### 0. Freeze the before-state
@@ -93,13 +93,13 @@ node --test \
 ```bash
 set -a && source /cursor/stores/self/secrets/zite-crm-test-login.env && set +a
 npm run smoke:published
-npm run test:functional    # nav + Leads owner filter + Projects URL href contract
+REQUIRE_LOGIN=1 npm run test:functional    # nav + Leads owner filter + Projects URL href contract
 ```
 
 - [ ] Report shows **0 FAIL**.
-- [ ] Functional suite: core routes load; Leads Owner filter lists real owners (not only All/Unassigned); no hrefs to `edwauzm53d` / `8xahmasxxj`.
-- [ ] Any `QUARANTINE` line is copied into the PR with its reason (the approval bar stays quarantined until a pending quotation is already assigned to the test account — do not create one just to satisfy the check).
-- [ ] If login env is missing on the machine, say **not tested** for live Playwright — do not invent a pass.
+- [ ] Functional suite: core routes load with expected headings (not 404); Leads Owner filter (Owner menu only) lists real owners; opportunity page loaded before handover assertions; no `edwauzm53d` href/text; Projects links (when present) use `https://projects.valluregroup.com/project/`.
+- [ ] Any `QUARANTINE` / `SKIP` line is copied into the PR with its reason (approval bar quarantine; Projects-link SKIP when the sample opportunity has no handover URL).
+- [ ] Release runs use `REQUIRE_LOGIN=1` so missing credentials fail. Do not invent a pass.
 
 ### 4. Full smoke suite (draft/preview)
 

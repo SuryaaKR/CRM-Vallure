@@ -10,33 +10,35 @@ Custom domains (when mapped): CRM `https://crm.valluregroup.com`, Projects `http
 # Offline — no credentials required
 npm install
 npm run test:preflight          # docs + hygiene + Keep Docs Current
-npm run test:contracts          # handover URL / env-name unit contracts
+npm run test:contracts          # offline URL / env-name contracts (local helpers in this repo)
 npm run test:offline            # preflight + contracts
 npm run test:cutover-contract   # read-only HTTP probes of CRM/Projects URLs
 
-# Live — needs /cursor/stores/self/secrets/zite-crm-test-login.env
-set -a && source /cursor/stores/self/secrets/zite-crm-test-login.env && set +a
+# Live — needs login env (cloud store path or ZITE_TEST_SECRETS_FILE on a laptop)
+set -a && source "${ZITE_TEST_SECRETS_FILE:-/cursor/stores/self/secrets/zite-crm-test-login.env}" && set +a
 npm run zite:login              # refresh storageState
 npm run smoke:published         # read-only published app @ 390 and 1440
-npm run test:functional         # broader read-only journeys (nav, filters, URLs)
+REQUIRE_LOGIN=1 npm run test:functional   # fail if credentials missing (release runs)
 npm run smoke                   # fuller suite @ 390 / 820 / 1440 (creates QA-TEST rows, then deletes them)
 npm run parity                  # field-parity heuristics for rewritten screens
 npm run visual-diff             # live vs draft screenshots for untouched views
 ```
 
-Env var **names** only: `ZITE_TEST_EMAIL`, `ZITE_TEST_PASSWORD`, `ZITE_TEST_APP_URL`. Never print values. If the secrets file is absent, `test:functional` exits 0 with SKIP — report **not tested**.
+Env var **names** only: `ZITE_TEST_EMAIL`, `ZITE_TEST_PASSWORD`, `ZITE_TEST_APP_URL`. Never print values. Without credentials, `test:functional` exits 0 with SKIP unless `REQUIRE_LOGIN=1` / `--require-login` (then exit 1). Report **not tested** when skipped.
+
+**`test:contracts` scope:** runs local copies of the documented Project URL rewriter / env-name rules (`tests/contracts/` + `KNOWN_WIRING.json`). It validates the **documented contract** in this repo. It does **not** import live Zite app source, so it will not catch app-code drift until someone updates the local helpers / `KNOWN_WIRING.json` (Keep Docs Current).
 
 Quote regression tests are not in this repo. They live next to the app and run with `node --test` in the Zite sandbox. Command and what they lock: [`DEVELOPMENT_PROCESS.md`](./DEVELOPMENT_PROCESS.md) section 6.
 
-Reports land under `/opt/cursor/artifacts/smoke-suite/` (override with `SMOKE_OUT`). Functional reports default to `/opt/cursor/artifacts/smoke-functional/`.
+Reports: default `/opt/cursor/artifacts/smoke-suite/` and `/opt/cursor/artifacts/smoke-functional/` — on a laptop set `SMOKE_OUT` to a writable directory (see [`ONBOARDING_DEV.md`](./ONBOARDING_DEV.md)).
 
 ## What each suite covers
 
 | Suite | Notes |
 | --- | --- |
 | `test:preflight` | Required docs present; AGENTS/START_HERE/RELEASE/TESTING link cutover + onboarding; no stale “still writes edwauzm53d” claims; no secret-shaped commits; `package.json` scripts present |
-| `test:contracts` | `KNOWN_WIRING.json` ids; Project URL builder = `projects.valluregroup.com/project/:id`; legacy host rewriter; env var names |
-| `test:cutover-contract` | Auth-gated reachability of custom + zite hosts; retired Projects hosts not preferred; test-login env **names** if file exists |
+| `test:contracts` | Local documented contract only (not live Zite): `KNOWN_WIRING.json` ids; Project URL builder = `projects.valluregroup.com/project/:id`; legacy host rewriter; env var names |
+| `test:cutover-contract` | Auth-gated reachability of **active** CRM/Projects hosts (403/404/5xx = FAIL); retired hosts expect 403/404 (auth-gated retired = WARN); test-login env **names** if file exists |
 | Published read-only (`smoke:published`) | Dashboard, pipeline search, documents tab, quotations surface, approval bar. 390 and 1440. No writes. Approval bar is `QUARANTINE` when this account has nothing pending to decide |
 | Functional read-only (`test:functional`) | Core nav (Dashboard, Leads, Accounts, Contacts, Pipeline, Approvals, Tasks, Activities, Reports); Leads **Owner** filter must list assigned owners; no retired Projects hrefs; overflow + pageerror checks @ 390 and 1440 |
 | Sign-in + dashboard (`smoke`) | Includes pipeline chart / totals presence |

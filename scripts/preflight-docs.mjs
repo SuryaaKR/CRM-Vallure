@@ -5,6 +5,7 @@
  *
  *   npm run test:preflight
  */
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,7 +132,8 @@ for (const script of ['test:preflight', 'test:contracts', 'test:cutover-contract
   else fail(`package.json missing script ${script}`);
 }
 
-// Secret-shaped values: scan tracked text files for high-entropy tokens that look committed
+// Secret-shaped values: scan text files. Include .env only when git-tracked
+// (local untracked .env must not false-fail a laptop checkout).
 const SCAN_GLOBS_DIRS = ['docs', 'scripts', 'tests', '.'];
 const SCAN_FILES = [];
 function walk(dir, depth = 0) {
@@ -140,19 +142,38 @@ function walk(dir, depth = 0) {
     if (ent.name === 'node_modules' || ent.name === '.git' || ent.name === 'package-lock.json') continue;
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) walk(full, depth + 1);
-    else if (/\.(md|mjs|js|json|ts|tsx|yml|yaml|txt)$/i.test(ent.name)) SCAN_FILES.push(full);
+    else if (/\.(md|mjs|js|json|ts|tsx|yml|yaml|txt)$/i.test(ent.name)) {
+      SCAN_FILES.push(full);
+    }
   }
 }
 for (const d of SCAN_GLOBS_DIRS) walk(path.join(ROOT, d === '.' ? '' : d));
+
+try {
+  const trackedEnv = execSync('git ls-files -z -- "*.env" ".env" ".env.*" "**/.env*"', {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter(Boolean);
+  for (const rel of trackedEnv) {
+    const full = path.join(ROOT, rel);
+    if (fs.existsSync(full) && !SCAN_FILES.includes(full)) SCAN_FILES.push(full);
+  }
+} catch {
+  warn('could not list git-tracked .env files — skipping .env scan');
+}
 
 const secretRes = [
   { name: 'PEM private key', re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   { name: 'GitHub PAT', re: /\bghp_[A-Za-z0-9]{20,}\b/ },
   { name: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
-  // Avoid flagging documentation of env var *names* and test placeholders
   { name: 'AWS access key', re: /\bAKIA[0-9A-Z]{16}\b/ },
+  // JWT-shaped (three base64url segments). Allow scrubbed placeholders like [jwt].
+  { name: 'JWT', re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ },
 ];
 
+const secretHitsBefore = failures.length;
 for (const file of SCAN_FILES) {
   const rel = path.relative(ROOT, file);
   if (rel === 'docs/contracts/KNOWN_WIRING.json') continue;
@@ -168,7 +189,12 @@ for (const file of SCAN_FILES) {
     }
   }
 }
-ok('no obvious secret values in scanned text files');
+if (failures.length === secretHitsBefore) {
+  ok('no obvious secret values in scanned text files');
+} else {
+  // Do not print PASS after hits — fail() already recorded each match; exit non-zero at end.
+  console.error(`FAIL  secret scan found ${failures.length - secretHitsBefore} issue(s)`);
+}
 
 // Orphan removal documented
 if (cutover.includes(wiring.orphanCrmFoldersRemoved.commit)) {

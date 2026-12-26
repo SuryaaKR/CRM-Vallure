@@ -7,7 +7,8 @@
  *   set -a && source /cursor/stores/self/secrets/zite-crm-test-login.env && set +a
  *   npm run test:functional
  *
- * No writes. Never prints secrets. Skips cleanly if login env is missing.
+ * Release / CI: REQUIRE_LOGIN=1 or --require-login → exit 1 if credentials missing.
+ * No writes. Never prints secrets.
  */
 import { chromium } from 'playwright';
 import { ensureLogin } from '../lib/auth.mjs';
@@ -17,11 +18,17 @@ import { bodyText, waitSettled } from '../lib/ui.mjs';
 
 const SECRETS_FILE =
   process.env.ZITE_TEST_SECRETS_FILE || '/cursor/stores/self/secrets/zite-crm-test-login.env';
+const REQUIRE_LOGIN =
+  process.env.REQUIRE_LOGIN === '1' || process.argv.includes('--require-login');
 
-if (!loadSecrets() && !process.env.ZITE_TEST_EMAIL) {
-  console.error(
-    `SKIP test:functional — missing login env (${SECRETS_FILE}). Names only: ZITE_TEST_EMAIL, ZITE_TEST_PASSWORD, ZITE_TEST_APP_URL.`,
-  );
+const hasLogin = loadSecrets() || !!process.env.ZITE_TEST_EMAIL;
+if (!hasLogin) {
+  const msg = `missing login env (${SECRETS_FILE}). Names only: ZITE_TEST_EMAIL, ZITE_TEST_PASSWORD, ZITE_TEST_APP_URL.`;
+  if (REQUIRE_LOGIN) {
+    console.error(`FAIL test:functional — ${msg} (REQUIRE_LOGIN / --require-login)`);
+    process.exit(1);
+  }
+  console.error(`SKIP test:functional — ${msg}`);
   process.exit(0);
 }
 
@@ -32,15 +39,15 @@ const EXISTING = {
 };
 
 const CORE_ROUTES = [
-  { id: 'dashboard', path: '/' },
-  { id: 'leads', path: '/leads' },
-  { id: 'accounts', path: '/accounts' },
-  { id: 'contacts', path: '/contacts' },
-  { id: 'pipeline', path: '/pipeline' },
-  { id: 'approvals', path: '/approvals' },
-  { id: 'tasks', path: '/tasks' },
-  { id: 'activities', path: '/activities' },
-  { id: 'reports', path: '/reports' },
+  { id: 'dashboard', path: '/', heading: /dashboard|my day|pipeline/i },
+  { id: 'leads', path: '/leads', heading: /leads?/i },
+  { id: 'accounts', path: '/accounts', heading: /accounts?/i },
+  { id: 'contacts', path: '/contacts', heading: /contacts?/i },
+  { id: 'pipeline', path: '/pipeline', heading: /pipeline|opportunit/i },
+  { id: 'approvals', path: '/approvals', heading: /approvals?/i },
+  { id: 'tasks', path: '/tasks', heading: /tasks?/i },
+  { id: 'activities', path: '/activities', heading: /activit/i },
+  { id: 'reports', path: '/reports', heading: /reports?/i },
 ];
 
 const VIEWPORTS = [
@@ -55,6 +62,9 @@ const VIEWPORTS = [
   },
   { id: 'desktop_1440', width: 1440, height: 900, isMobile: false, hasTouch: false },
 ];
+
+const PROJECTS_LINK_RE = /^https:\/\/projects\.valluregroup\.com\/project\//i;
+const RETIRED_HOST_RE = /edwauzm53d\.zite\.so|8xahmasxxj\.zite\.so/i;
 
 function live(pathname, query = '') {
   const path = pathname.startsWith('/') ? pathname : `/${pathname}`;
@@ -87,6 +97,63 @@ async function hasHorizontalOverflow(page) {
   });
 }
 
+function looksLikeNotFound(body) {
+  return /\b404\b|not found|page doesn.?t exist|this page could not be found/i.test(body);
+}
+
+function opportunityLoaded(body) {
+  if (looksLikeNotFound(body)) return false;
+  if (/sign in|log in|continue with google/i.test(body) && !/pipeline|opportunit|rfq/i.test(body)) {
+    return false;
+  }
+  return /opportunit|rfq|pipeline|handover|quotation|account/i.test(body);
+}
+
+/**
+ * Collect option texts only from the Owner filter's own control / open menu.
+ * Never scrape every select/menu on the page (Status/Source would mask an empty Owner).
+ */
+async function readOwnerFilterOptions(page) {
+  const ownerTrigger = page
+    .getByRole('button', { name: /^owner\b/i })
+    .or(page.getByRole('combobox', { name: /^owner\b/i }))
+    .or(page.locator('label', { hasText: /^owner\b/i }).locator('..').locator('button, select, [role="combobox"]'))
+    .or(page.locator('[aria-label*="Owner" i]:visible'));
+
+  const trigger = ownerTrigger.first();
+  if (!(await trigger.isVisible().catch(() => false))) {
+    return { found: false, options: [], detail: 'Owner filter control not found' };
+  }
+
+  const tag = await trigger.evaluate((el) => el.tagName.toLowerCase()).catch(() => '');
+  if (tag === 'select') {
+    const options = await trigger.locator('option').allTextContents();
+    return { found: true, options, detail: 'native <select>' };
+  }
+
+  await trigger.click();
+  await waitSettled(page, 600);
+
+  const listboxId = await trigger.getAttribute('aria-controls').catch(() => null);
+  let menu =
+    listboxId && /^[A-Za-z0-9_:-]+$/.test(listboxId)
+      ? page.locator(`#${listboxId}`)
+      : null;
+  if (!menu || !(await menu.count().catch(() => 0))) {
+    menu = page.locator('[role="listbox"]:visible, [role="menu"]:visible, [data-radix-menu-content]:visible').last();
+  }
+
+  if (!(await menu.count().catch(() => 0))) {
+    return { found: true, options: [], detail: 'Owner control clicked but no menu/listbox opened' };
+  }
+
+  const options = await menu
+    .locator('[role="option"], [role="menuitem"], [data-radix-collection-item], option')
+    .allTextContents()
+    .catch(() => []);
+  return { found: true, options, detail: 'Owner menu scoped' };
+}
+
 async function main() {
   const { report, shot, record, finish } = createReport(OUT);
   report.base = { mode: 'live', safe: LIVE_APP, note: 'published app, functional read-only' };
@@ -105,15 +172,30 @@ async function main() {
       await page.goto(live(route.path), { waitUntil: 'domcontentloaded', timeout: 90_000 });
       await waitSettled(page, 1800);
       const body = await bodyText(page);
-      const authed = !/sign in|log in|continue with google/i.test(body) || /dashboard|pipeline|leads|accounts/i.test(body);
+      const notFound = looksLikeNotFound(body);
+      const headingOk = route.heading.test(body);
+      const authed =
+        !/sign in|log in|continue with google/i.test(body) ||
+        /dashboard|pipeline|leads|accounts/i.test(body);
+      const navOk =
+        authed &&
+        !notFound &&
+        headingOk &&
+        !/something went wrong|application error/i.test(body);
       const overflow = await hasHorizontalOverflow(page).catch(() => false);
       const shotPath = await shot(page, `${vp.id}_${route.id}`);
       record({
         id: `nav.${route.id}`,
         name: `Navigate ${route.path}`,
         viewport: vp.id,
-        ok: authed && !/something went wrong|application error/i.test(body),
-        detail: scrub(body).slice(0, 140),
+        ok: navOk,
+        detail: scrub(
+          notFound
+            ? 'page looks like 404/not found'
+            : !headingOk
+              ? `missing expected heading match ${route.heading}`
+              : body.slice(0, 140),
+        ),
         screenshot: shotPath,
       });
       record({
@@ -125,34 +207,20 @@ async function main() {
       });
     }
 
-    // Leads owner filter: must expose assigned owners, not only All / Unassigned
+    // Leads owner filter — scoped to Owner control only
     await page.goto(live('/leads'), { waitUntil: 'domcontentloaded', timeout: 90_000 });
     await waitSettled(page, 2000);
     let ownerFilterOk = false;
     let ownerDetail = 'owner filter not found';
     try {
-      const ownerTrigger = page
-        .getByRole('button', { name: /owner/i })
-        .or(page.locator('button:visible', { hasText: /owner/i }))
-        .or(page.locator('select', { hasText: /owner/i }));
-      if (await ownerTrigger.first().isVisible().catch(() => false)) {
-        await ownerTrigger.first().click();
-        await waitSettled(page, 800);
-      }
-      const body = await bodyText(page);
-      const hasAll = /all owners?/i.test(body);
-      const hasUnassigned = /unassigned/i.test(body);
-      // Options beyond All / Unassigned = assigned owners populated
-      const optionTexts = await page
-        .locator('[role="option"], [role="menuitem"], select option, [data-radix-collection-item]')
-        .allTextContents()
-        .catch(() => []);
-      const meaningful = optionTexts
-        .map((t) => t.trim())
-        .filter((t) => t && !/^all owners?$/i.test(t) && !/^unassigned$/i.test(t) && t.length > 1);
-      ownerFilterOk = meaningful.length > 0;
+      const { found, options, detail } = await readOwnerFilterOptions(page);
+      const cleaned = options.map((t) => t.trim()).filter(Boolean);
+      const meaningful = cleaned.filter(
+        (t) => !/^all owners?$/i.test(t) && !/^unassigned$/i.test(t) && t.length > 1,
+      );
+      ownerFilterOk = found && meaningful.length > 0;
       ownerDetail = scrub(
-        `options=${meaningful.slice(0, 8).join(' | ') || '(none)'} hasAll=${hasAll} hasUnassigned=${hasUnassigned}`,
+        `${detail}; options=${meaningful.slice(0, 8).join(' | ') || '(none beyond All/Unassigned)'}`,
       );
     } catch (err) {
       ownerDetail = scrub(String(err?.message || err).slice(0, 160));
@@ -166,38 +234,100 @@ async function main() {
       detail: ownerDetail,
     });
 
-    // Existing opportunity: Project URL / handover text must not promote retired hosts as href
+    // Existing opportunity: require page load; Projects links must use custom domain
     await page.goto(live('/pipeline', `opportunityId=${EXISTING.id}`), {
       waitUntil: 'domcontentloaded',
       timeout: 90_000,
     });
     await waitSettled(page, 2500);
-    const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.href)).catch(() => []);
-    const retiredHref = hrefs.find((h) => /edwauzm53d\.zite\.so|8xahmasxxj\.zite\.so/i.test(h));
-    const projectsHref = hrefs.find((h) => /projects\.valluregroup\.com\/project\//i.test(h));
     const bodyOpp = await bodyText(page);
-    record({
-      id: 'handover.no_retired_project_href',
-      name: 'Opportunity view has no href to retired Projects hosts',
-      viewport: vp.id,
-      ok: !retiredHref,
-      detail: scrub(retiredHref || 'no retired href'),
-      screenshot: await shot(page, `${vp.id}_opportunity_handover`),
-    });
-    record({
-      id: 'handover.projects_domain_or_absent',
-      name: 'If a Projects link is shown, it uses projects.valluregroup.com',
-      viewport: vp.id,
-      ok: !projectsHref || /projects\.valluregroup\.com\/project\//i.test(projectsHref),
-      detail: scrub(projectsHref || 'no projects link on this card (ok)'),
-    });
-    record({
-      id: 'opp.body_no_active_edwauzm_writer_claim',
-      name: 'Opportunity body does not need retired host in visible links',
-      viewport: vp.id,
-      ok: true,
-      detail: scrub(bodyOpp).slice(0, 80),
-    });
+    const oppOk = opportunityLoaded(bodyOpp);
+    const shotOpp = await shot(page, `${vp.id}_opportunity_handover`);
+
+    if (!oppOk) {
+      record({
+        id: 'handover.no_retired_project_href',
+        name: 'Opportunity view has no href to retired Projects hosts',
+        viewport: vp.id,
+        ok: false,
+        detail: scrub('opportunity page failed to load — cannot assert handover links'),
+        screenshot: shotOpp,
+      });
+      record({
+        id: 'handover.projects_domain_or_absent',
+        name: 'Projects links use projects.valluregroup.com/project/ (or none if not handed over)',
+        viewport: vp.id,
+        ok: false,
+        detail: scrub('opportunity page failed to load'),
+        screenshot: shotOpp,
+      });
+      record({
+        id: 'opp.body_no_active_edwauzm_writer_claim',
+        name: 'Loaded opportunity shows no edwauzm53d link/text',
+        viewport: vp.id,
+        ok: false,
+        detail: scrub('opportunity page failed to load'),
+        screenshot: shotOpp,
+      });
+    } else {
+      const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.href)).catch(() => []);
+      const retiredHref = hrefs.find((h) => RETIRED_HOST_RE.test(h));
+      const projectsHrefs = hrefs.filter((h) => /projects\.valluregroup\.com|\/project\//i.test(h));
+      const badProjects = projectsHrefs.filter((h) => !PROJECTS_LINK_RE.test(h));
+      const goodProjects = projectsHrefs.filter((h) => PROJECTS_LINK_RE.test(h));
+
+      record({
+        id: 'handover.no_retired_project_href',
+        name: 'Opportunity view has no href to retired Projects hosts',
+        viewport: vp.id,
+        ok: !retiredHref,
+        detail: scrub(retiredHref || 'no retired href'),
+        screenshot: shotOpp,
+      });
+
+      if (projectsHrefs.length === 0) {
+        record({
+          id: 'handover.projects_domain_or_absent',
+          name: 'Projects links use projects.valluregroup.com/project/ (or none if not handed over)',
+          viewport: vp.id,
+          status: 'SKIP',
+          detail: scrub(
+            'opportunity loaded; no Projects link on this card (no handed-over URL visible — not a pass for domain alignment)',
+          ),
+          screenshot: shotOpp,
+        });
+      } else {
+        record({
+          id: 'handover.projects_domain_or_absent',
+          name: 'Projects links use projects.valluregroup.com/project/',
+          viewport: vp.id,
+          ok: badProjects.length === 0 && goodProjects.length > 0,
+          detail: scrub(
+            badProjects.length
+              ? `bad: ${badProjects.slice(0, 3).join(' | ')}`
+              : `ok: ${goodProjects.slice(0, 3).join(' | ')}`,
+          ),
+          screenshot: shotOpp,
+        });
+      }
+
+      const edwauzmInBody = /edwauzm53d/i.test(bodyOpp);
+      const edwauzmHref = hrefs.find((h) => /edwauzm53d/i.test(h));
+      record({
+        id: 'opp.body_no_active_edwauzm_writer_claim',
+        name: 'Loaded opportunity shows no edwauzm53d link/text',
+        viewport: vp.id,
+        ok: !edwauzmInBody && !edwauzmHref,
+        detail: scrub(
+          edwauzmHref
+            ? `href ${edwauzmHref}`
+            : edwauzmInBody
+              ? 'edwauzm53d text present in body'
+              : 'no edwauzm53d',
+        ),
+        screenshot: shotOpp,
+      });
+    }
 
     record({
       id: 'console.pageerror',
@@ -211,8 +341,10 @@ async function main() {
   }
 
   await browser.close();
-  const code = await finish();
-  process.exit(code);
+  const { mdPath, report: done } = finish();
+  console.log(`Report: ${mdPath}`);
+  const failed = done.results.filter((r) => r.status === 'FAIL');
+  if (failed.length) process.exitCode = 1;
 }
 
 main().catch((err) => {

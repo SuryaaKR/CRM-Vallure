@@ -61,7 +61,11 @@ async function probe(url) {
   }
 }
 
-/** Internal Zite apps typically 401 unauthenticated; that is healthy auth gating. */
+/**
+ * Active CRM/Projects hosts must be reachable with a healthy auth gate.
+ * 401 / 302-family = pass. 2xx/3xx (non-auth redirect already handled) = pass with note.
+ * 403 / 404 / 5xx / unreachable = FAIL (a downed active host must never pass preflight).
+ */
 function expectAuthGated(result, label) {
   if (result.error) {
     fail(`${label} unreachable: ${result.error}`);
@@ -78,16 +82,13 @@ function expectAuthGated(result, label) {
     ok(`${label} reachable (HTTP ${result.status}) — confirm this is the intended public surface`);
     return;
   }
-  if (result.status === 403) {
-    notes.push(`${label} returned 403 (may be retired or blocked)`);
-    warn403(label, result);
+  if ([403, 404].includes(result.status) || result.status >= 500) {
+    fail(
+      `${label} unhealthy for an active host (HTTP ${result.status}) — expected auth gate 401/302, not blocked/error`,
+    );
     return;
   }
   fail(`${label} unexpected HTTP ${result.status}`);
-}
-
-function warn403(label, result) {
-  console.warn(`WARN  ${label} HTTP ${result.status}`);
 }
 
 function expectRetiredUnhealthy(result, label) {
@@ -95,16 +96,20 @@ function expectRetiredUnhealthy(result, label) {
     ok(`${label} not usable (${result.error})`);
     return;
   }
-  // 403 / 404 / connection issues are fine for retired; 401 login gate means the old app still serves auth
+  // 403 / 404 / 410 are fine for retired; auth gate means the old app still serves login
   if ([403, 404, 410].includes(result.status)) {
     ok(`${label} retired/blocked (HTTP ${result.status})`);
     return;
   }
-  if ([401, 302].includes(result.status)) {
+  if ([401, 302, 303, 307, 308].includes(result.status)) {
     notes.push(
       `${label} still returns auth gate HTTP ${result.status} — confirm DNS/users are not pointed here`,
     );
     console.warn(`WARN  ${label} still auth-gated (HTTP ${result.status})`);
+    return;
+  }
+  if (result.status >= 500) {
+    ok(`${label} not usable (HTTP ${result.status})`);
     return;
   }
   fail(`${label} unexpected HTTP ${result.status}`);
