@@ -1,0 +1,63 @@
+{
+  "$comment": "Canonical CRM↔Projects wiring for offline contract tests. Update this file when app ids, domains, table ids, or env var names change — then update NEW_APP_CUTOVER.md and AGENTS.md in the same PR.",
+  "crm": {
+    "workspaceId": "ae4eaae599e2c4f2",
+    "appId": "9hmamrpcma",
+    "folder": "apps/vallure-crm-v0-3-copy",
+    "liveZiteHost": "https://9hmamrpcma.zite.so",
+    "customDomain": "https://crm.valluregroup.com",
+    "envVars": [
+      "ZITE_PROJECTS_API_KEY",
+      "ZITE_ONEDRIVE_ACCESS_TOKEN",
+      "ZITE_APP_URL",
+      "ZITE_MICROSOFTTEAMS_ACCESS_TOKEN"
+    ],
+    "projectsApi": {
+      "baseUrl": "https://tables.zite.com/api/v1",
+      "baseId": "c5b32f890dfebc3f",
+      "tableId": "tnSj1Chj9vf",
+      "documentsTableId": "tksAxs8Pn3z"
+    }
+  },
+  "projects": {
+    "workspaceId": "c5b32f890dfebc3f",
+    "appId": "snapaewdvp",
+    "folder": "apps/vallure-projects-v-0-3",
+    "liveZiteHost": "https://snapaewdvp.zite.so",
+    "customDomain": "https://projects.valluregroup.com",
+    "projectPathTemplate": "/project/:id",
+    "envVars": [
+      "ZITE_CRM_TABLES_API_KEY",
+      "ZITE_ONEDRIVE_ACCESS_TOKEN",
+      "ZITE_APP_URL",
+      "ZITE_SCM_HANDOFF_TOKEN",
+      "ZITE_SCM_HANDOFF_WEBHOOK_URL"
+    ],
+    "crmApi": {
+      "baseUrl": "https://tables.zite.com/api/v1",
+      "baseId": "ae4eaae599e2c4f2",
+      "appId": "9hmamrpcma",
+      "accountsTableId": "tcoa2BVrUKX",
+      "opportunitiesTableId": "tikT1BSaxsm"
+    }
+  },
+  "legacyProjectsHosts": ["edwauzm53d", "8xahmasxxj", "snapaewdvp"],
+  "retiredProjectsHostsMustNotBeActiveWriter": ["edwauzm53d", "8xahmasxxj"],
+  "orphanCrmFoldersRemoved": {
+    "date": "2026-12-26",
+    "commit": "bc967b640a4234d781164b198f89b8918a8a2a26",
+    "folders": [
+      "vallure-crm-v0-3",
+      "vallure-crm-v0-4",
+      "vallure-crm-v0-4-2",
+      "vallure-crm-v0-5"
+    ],
+    "note": "Removed from Zite workspace repo (unpublished). Do not resurrect. Live folder remains vallure-crm-v0-3-copy."
+  },
+  "testLoginEnvNames": [
+    "ZITE_TEST_EMAIL",
+    "ZITE_TEST_PASSWORD",
+    "ZITE_TEST_APP_URL"
+  ],
+  "testLoginEnvFile": "/cursor/stores/self/secrets/zite-crm-test-login.env"
+}

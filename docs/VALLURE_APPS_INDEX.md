@@ -6,8 +6,8 @@ Zite lists three workspaces. Preview and live **share one database** in each wor
 
 | App | Workspace (Zite name) | Workspace id | App id | Live URL | Source folder | GitHub |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vallure CRM v0.4.1 | Vallure Sales (older notes say CRM Pilot) | `ae4eaae599e2c4f2` | `9hmamrpcma` | https://9hmamrpcma.zite.so | `apps/vallure-crm-v0-3-copy` — **do not rename** | Agent docs: [SuryaaKR/CRM-Vallure](https://github.com/SuryaaKR/CRM-Vallure). App-code mirror: `SuryaaKR/crm-pilot` |
-| Vallure Projects v.0.3 | Vallure Operations | `c5b32f890dfebc3f` | `snapaewdvp` | https://snapaewdvp.zite.so | `apps/vallure-projects-v-0-3` | [SuryaaKR/Projects-Vallure](https://github.com/SuryaaKR/Projects-Vallure) |
+| Vallure CRM v0.4.1 | Vallure Sales (older notes say CRM Pilot) | `ae4eaae599e2c4f2` | `9hmamrpcma` | https://crm.valluregroup.com (also https://9hmamrpcma.zite.so) | `apps/vallure-crm-v0-3-copy` — **do not rename** | Agent docs: [SuryaaKR/CRM-Vallure](https://github.com/SuryaaKR/CRM-Vallure). App-code mirror: `SuryaaKR/crm-pilot` |
+| Vallure Projects v.0.3 | Vallure Operations | `c5b32f890dfebc3f` | `snapaewdvp` | https://projects.valluregroup.com (also https://snapaewdvp.zite.so) | `apps/vallure-projects-v-0-3` | [SuryaaKR/Projects-Vallure](https://github.com/SuryaaKR/Projects-Vallure) |
 | Vallure Desk | Vallure Workplace | `be5bc5d4db3b6674` | `4pvtba2bhp` | https://4pvtba2bhp.zite.so | `apps/vallure-desk` | [SuryaaKR/vallure-workplace](https://github.com/SuryaaKR/vallure-workplace) |
 | Vallure Portal | Vallure Workplace | `be5bc5d4db3b6674` | `2h1z2xejyc` | https://2h1z2xejyc.zite.so | `apps/vallure-portal` | same workplace repo |
 
@@ -15,13 +15,16 @@ Out of scope unless Suryaa names them:
 
 | Folder / app | Id | Why it is not the live app |
 | --- | --- | --- |
-| `apps/vallure-crm-v0-3` | `txwvpsed2h` | Old CRM v0.3 |
-| `apps/vallure-crm-v0-4` | `39jzfr8vyg` | Not the published CRM |
-| `apps/vallure-crm-v0-4-2` | `hvsv9jxbzy` | Not the published CRM |
-| `apps/vallure-projects` | `8xahmasxxj` | Projects v0.1 |
-| `apps/vallure-projects-v-0-2` | `edwauzm53d` | Projects v0.2. CRM handover still writes Project URL to this app (`https://edwauzm53d.zite.so/project/:id`) |
+| `apps/vallure-crm-v0-3` (removed) | `txwvpsed2h` | Old CRM v0.3 — folder removed 26 Dec 2026 (`bc967b640a4234d781164b198f89b8918a8a2a26`, unpublished) |
+| `apps/vallure-crm-v0-4` (removed) | `39jzfr8vyg` | Not the published CRM — removed same commit |
+| `apps/vallure-crm-v0-4-2` (removed) | `hvsv9jxbzy` | Not the published CRM — removed same commit |
+| `apps/vallure-crm-v0-5` (removed) | — | Orphan — removed same commit |
+| `apps/vallure-projects` | `8xahmasxxj` | Projects v0.1 (legacy host; CRM display rewriter maps it) |
+| `apps/vallure-projects-v-0-2` | `edwauzm53d` | Projects v0.2 retired. CRM handover now writes `https://projects.valluregroup.com/project/:id` |
 
 Archive workspace Vallure SCM (`c822172a31002f31`, app `ekyj8ozceu`) is out of scope.
+
+Cutover / secrets / linking: [`NEW_APP_CUTOVER.md`](./NEW_APP_CUTOVER.md). Machine-readable ids: [`contracts/KNOWN_WIRING.json`](./contracts/KNOWN_WIRING.json). Onboarding: [`ONBOARDING_DEV.md`](./ONBOARDING_DEV.md).
 
 ## How they relate
 
@@ -31,10 +34,10 @@ Staff (emailed 6-digit code) → Vallure Desk → same Visits + Staff Requests (
                                          → Security checks the gate; Approver/Admin decide
 CRM opportunity (Won) → handover API → Projects base c5b32f890dfebc3f
                       → SharePoint copy
-                      → Project URL currently points at Projects v0.2 (edwauzm53d), not snapaewdvp
+                      → Project URL points at https://projects.valluregroup.com
 ```
 
-CRM and Projects are separate Zite databases. CRM calls the Projects base with workspace secret `ZITE_PROJECTS_API_KEY` (`projectsApi.baseId` `c5b32f890dfebc3f`, table `tnSj1Chj9vf`). Desk and Portal share the Workplace database (`Visits`, `Staff Roles`, `Staff Requests`, `Visit Log`).
+CRM and Projects are separate Zite databases. CRM calls the Projects base with workspace secret `ZITE_PROJECTS_API_KEY` (`projectsApi.baseId` `c5b32f890dfebc3f`, table `tnSj1Chj9vf`). Projects calls CRM Accounts with `ZITE_CRM_TABLES_API_KEY` (base `ae4eaae599e2c4f2`, Accounts `tcoa2BVrUKX`). Desk and Portal share the Workplace database (`Visits`, `Staff Roles`, `Staff Requests`, `Visit Log`).
 
 Dates and times on Desk and Portal are India time (`Asia/Kolkata`) via `packages/vallure-time`.
 

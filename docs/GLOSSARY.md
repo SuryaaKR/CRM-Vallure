@@ -21,7 +21,7 @@ Domain words as the CRM uses them. Cross-app words (gate pass, on duty) are incl
 | Quote approval | A **Quote Approvals** row for one quotation revision. The owner submits; the assigned authority approves or rejects; the requester may withdraw. No self-approval. |
 | Approval bar | `PendingApprovalBar` on the opportunity. Approve / Reject only when `canDecide`. On the phone it is fixed to the bottom and covers the call button. |
 | Handover | Won opportunity copied into the Projects base, with selected SharePoint files. Writes an Opportunity Log row `Field Changed = Handover`. Do not run it from QA. |
-| Project URL | Link stored on the opportunity after handover. Today it targets Projects v0.2 (`edwauzm53d`), not the v0.3 app `snapaewdvp`. |
+| Project URL | Link stored on the opportunity after handover. New handovers write `https://projects.valluregroup.com/project/:id`. Older stored `.zite.so` hosts are rewritten when displayed. |
 | CRM Test Agent | Signed-in test member `4vx5br79@mail.grokbot.com`. Use access on the published CRM. Env var names only in docs. |
 | QA-TEST | Required prefix on any row or file an agent creates. Delete it afterwards. |
 | Gate pass | Workplace **Visits** row: visitor request, approval, pass code, check-in and check-out. Portal creates them; Desk approves and runs the gate. |

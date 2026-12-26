@@ -8,7 +8,12 @@
     "smoke:published": "node tests/playwright/smoke/run-published-readonly.mjs",
     "parity": "node tests/playwright/smoke/run-parity.mjs",
     "visual-diff": "node tests/playwright/smoke/run-visual-diff.mjs",
-    "backup:save": "node scripts/save-backup-local.mjs"
+    "backup:save": "node scripts/save-backup-local.mjs",
+    "test:preflight": "node scripts/preflight-docs.mjs",
+    "test:contracts": "node --test tests/contracts/*.test.mjs",
+    "test:cutover-contract": "node scripts/preflight-live-contract.mjs",
+    "test:functional": "node tests/playwright/smoke/run-functional-readonly.mjs",
+    "test:offline": "npm run test:preflight && npm run test:contracts"
   },
   "devDependencies": {
     "playwright": "1.65.2"

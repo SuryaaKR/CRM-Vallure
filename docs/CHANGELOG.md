@@ -6,6 +6,7 @@ Snapshot/commit ids are recorded when known. Gaps say **reason not recorded** / 
 
 | Date | Live snapshot / commit | Change |
 | --- | --- | --- |
+| 2026-12-26 | CRM-Vallure docs/tests PR | Added `NEW_APP_CUTOVER.md`, `ONBOARDING_DEV.md`, `KNOWN_WIRING.json`, `npm run test:preflight` / `test:contracts` / `test:cutover-contract` / `test:functional`. Corrected stale “still writes edwauzm53d” docs. Noted orphan CRM folders removed in Zite commit `bc967b640a4234d781164b198f89b8918a8a2a26` (unpublished). |
 | 2026-12-19 | `7478011` (commit `3f1a9f9`) | Switched CRM Projects links and handover URLs to `https://projects.valluregroup.com`. The rewriter maps `edwauzm53d.zite.so`, `8xahmasxxj.zite.so`, and `snapaewdvp.zite.so` across logs, notes, activities, and comments. Updated all 8 stored CRM DB links (4 **Opportunities**, 4 **Opportunity Log**). |
 | 2026-12-19 | `7477634` (commit `165cc60`) | Added backend payload rewriting for legacy Zite Projects URLs in `getOpportunityDetail`, activities, and comments. |
 | 2026-12-19 | `7477263` (commits `f18e80d`, `2dd135b`) | Team KPIs, Reports, Account totals, and Dashboard recent deals now compute INR values dynamically instead of summing stale stored **Value In INR** (Team open pipeline ₹17.91 Cr → ₹20.73 Cr). Fixed mobile left navigation drawer scrolling (`h-dvh` flex column with `overflow-y-auto` and safe-area padding). Moved the handover Projects base URL off retired `edwauzm53d.zite.so`. |
