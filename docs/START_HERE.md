@@ -8,10 +8,12 @@ Business-development CRM for Vallure: accounts, contacts, leads, opportunities (
 | Roles | There is no separate IdP role list. **Approval Authorities** rows decide who may approve a quotation (linked user, active, can approve, value band). The opportunity owner requests approval and may withdraw it. An approver cannot approve their own submission. |
 | App id | `9hmamrpcma` |
 | Workspace | Vallure Sales · `ae4eaae599e2c4f2` (older notes say CRM Pilot; the id is the same) |
-| Live URL | https://9hmamrpcma.zite.so |
+| Live URL | https://9hmamrpcma.zite.so · custom domain https://crm.valluregroup.com |
 | Editor | https://app.zite.com/workspace/vallure-sales-ae4eaae599e2c4f2/9hmamrpcma/edit |
-| Source folder | `apps/vallure-crm-v0-3-copy` — do not rename. Do not build on `vallure-crm-v0-3` (`txwvpsed2h`), `vallure-crm-v0-4` (`39jzfr8vyg`), or `vallure-crm-v0-4-2` (`hvsv9jxbzy`). |
+| Source folder | `apps/vallure-crm-v0-3-copy` — do not rename. Orphan folders `v0-3` / `v0-4` / `v0-4-2` / `v0-5` were removed 26 Dec 2026 (commit `bc967b640a4234d781164b198f89b8918a8a2a26`, unpublished). |
 | Other apps | [`VALLURE_APPS_INDEX.md`](./VALLURE_APPS_INDEX.md) |
+| New hire / agent | [`ONBOARDING_DEV.md`](./ONBOARDING_DEV.md) |
+| New app / domain cutover | [`NEW_APP_CUTOVER.md`](./NEW_APP_CUTOVER.md) |
 
 ## Sign in for testing
 
@@ -35,6 +37,8 @@ Preview writes the same database as live. `QA-TEST*` rows only, then delete them
 
 | Doc | Use it for |
 | --- | --- |
+| [`ONBOARDING_DEV.md`](./ONBOARDING_DEV.md) | Day-one path for developers and AI agents |
+| [`NEW_APP_CUTOVER.md`](./NEW_APP_CUTOVER.md) | Secrets, domains, CRM↔Projects linking before cutover |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Folders, tables, server functions, SharePoint, PDF, polling |
 | [`FEATURE_MAP.md`](./FEATURE_MAP.md) | Every screen, button, and the tables it touches |
 | [`DATA_MODEL.md`](./DATA_MODEL.md) | Fields and RFQ id format |

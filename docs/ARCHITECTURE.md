@@ -9,19 +9,19 @@
 | Zite app (CRM) | `9hmamrpcma` (“Vallure CRM v0.4.1”) |
 | CRM workspace / database base | Vallure Sales · `ae4eaae599e2c4f2` |
 | App source folder | `apps/vallure-crm-v0-3-copy` (**do not rename**) |
-| Other CRM folders (do not build on) | `vallure-crm-v0-3` → `txwvpsed2h`; `vallure-crm-v0-4` → `39jzfr8vyg`; `vallure-crm-v0-4-2` → `hvsv9jxbzy` |
-| Live URL | `https://9hmamrpcma.zite.so` |
+| Other CRM folders (do not build on) | Removed 26 Dec 2026 (`bc967b6…`); former ids `txwvpsed2h`, `39jzfr8vyg`, `hvsv9jxbzy` |
+| Live URL | `https://9hmamrpcma.zite.so` · custom `https://crm.valluregroup.com` |
 | GitHub app-code mirror | `SuryaaKR/crm-pilot` (two-way with Zite workspace) |
 | GitHub agent tools / docs | `SuryaaKR/CRM-Vallure` |
 | Projects API base | `c5b32f890dfebc3f` |
 | Projects table | `tnSj1Chj9vf` |
-| Projects app URL (records) | `https://edwauzm53d.zite.so` (used in Project URL links) |
+| Projects app URL (records) | `https://projects.valluregroup.com` (used in Project URL links) |
 | CRM SharePoint site / drive | see `src/lib/sharePointConfig.ts` (`SHAREPOINT_CONFIG`) |
 | Projects SharePoint drive | `PROJECTS_SHAREPOINT_CONFIG` in the same file |
 
 **Auth:** Internal app; Google sign-in; `@valluregroup.com` domain. Session ~14 days (`zite.config.json`). CRM Test Agent is a dedicated Member used for signed-in automation.
 
-**Secrets:** `ZITE_PROJECTS_API_KEY` (workspace secret) — never commit or print.
+**Secrets (names only):** CRM `ZITE_PROJECTS_API_KEY`, `ZITE_ONEDRIVE_ACCESS_TOKEN`, `ZITE_APP_URL`. Projects side uses `ZITE_CRM_TABLES_API_KEY` for Account lookup. Full cutover list: [`NEW_APP_CUTOVER.md`](./NEW_APP_CUTOVER.md). Never commit or print values.
 
 Preview/draft UI and live UI share **one** database. Writes from unpublished previews still hit production data.
 

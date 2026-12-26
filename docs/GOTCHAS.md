@@ -42,7 +42,7 @@ On the phone opportunity screen the bar is `sticky` (`fixed` to the bottom). It 
 
 - Live CRM code is `apps/vallure-crm-v0-3-copy` even though the product version is v0.4.1. Renaming the folder breaks the Zite / `crm-pilot` sync.
 - `grep` and every other sandbox file tool need the `sandboxId` from `create_sandbox`. A workspace-wide grep with no sandbox id does not run.
-- Handover still builds Project URL as `https://edwauzm53d.zite.so/project/:id` (Projects **v0.2**). The current Projects app is `snapaewdvp`. Do not “correct” that URL inside CRM unless Suryaa asks — it is what production handover writes today.
+- Handover builds Project URL as `https://projects.valluregroup.com/project/:id`. Stored links that still name `edwauzm53d`, `8xahmasxxj`, or `snapaewdvp.zite.so` are rewritten on display (`liveProjectsUrl` / `liveProjectsText`). The Projects app’s own `buildProjectsV02Url` may still hardcode `snapaewdvp.zite.so` — align that on Projects cutover ([`NEW_APP_CUTOVER.md`](./NEW_APP_CUTOVER.md)).
 - No `window` / `matchMedia` / `localStorage` during render (hydration #418).
 - Shell badges poll no faster than 15 minutes (`SHELL_BADGE_FLOOR_MS`), plus fetch on focus.
 - One helper per behaviour. Phone screens call `src/lib/*`; they do not reimplement tax, upload, probability, or handover.
